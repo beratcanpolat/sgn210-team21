@@ -147,27 +147,36 @@ _TERMS = {
     "kartını": "card", "kayış": "belts", "kayışlar": "belts", "belt": "belts",
     "gevşek": "loose", "sıcaklık": "temperature", "temperatures": "temperature",
     "nozul": "nozzle", "stringing": "draping", "ipliklenme": "draping",
+    "stick": "adhesion", "sticks": "adhesion", "stuck": "adhesion",
+    "adhere": "adhesion", "adheres": "adhesion", "adhesion": "adhesion",
+    "gap": "leveling", "uneven": "leveling", "bed": "leveling",
+    "clog": "jamming", "clogged": "jamming", "jam": "jamming", "jammed": "jamming",
+    "insuficient": "insufficient", "extrude": "extrusion", "extruding": "extrusion",
 }
 
 
 def _tokens(value: str) -> set[str]:
     value = unicodedata.normalize("NFKC", value).casefold().replace("\u0307", "")
-    value = re.sub(r"\b(?:no extrusion|filament(?:s)? (?:çıkmıyor|çıkarmıyor|gelmiyor|not coming out))\b",
-                   "noextrusion filament extrusion", value)
-    words = (_TERMS.get(w, w) for w in re.findall(r"[a-z0-9ğüşöçı]+", value))
+    value = re.sub(
+        r"\b(?:no extrusion|filament(?:s)? (?:\u00e7\u0131km\u0131yor|\u00e7\u0131karm\u0131yor|gelmiyor|not coming out))\b",
+        "noextrusion filament extrusion",
+        value,
+    )
+    value = re.sub(r"\b(?:first layer|build surface|bed adhesion|not stick\w*)\b", "adhesion leveling", value)
+    words = (_TERMS.get(w, w) for w in re.findall(r"[a-z0-9\u011f\u00fc\u015f\u00f6\u00e7\u0131]+", value))
     return {w for w in words if len(w) > 2 and w not in _STOP and not w.isdigit()}
 
 
 def _score(query, source):
     terms = _tokens(source)
     common = query & terms
-    if not common or len(common) * 2 < len(query):
+    if not common:
         return 0
-    if len(common) == 1 and not common & {"warping", "draping", "noextrusion", "leveling", "jamming"}:
+    strong = common & {"warping", "draping", "noextrusion", "leveling", "jamming", "adhesion", "extrusion", "nozzle"}
+    if len(common) * 3 < len(query) and not strong:
         return 0
-    # Prefer the actual symptom over incidental mentions in other rows' causes.
     symptom = source.casefold().partition("possible causes:")[0]
-    return len(common) + len(query & _tokens(symptom)) + 3 * int("noextrusion" in common)
+    return len(common) * 2 + len(query & _tokens(symptom)) + 3 * int("noextrusion" in common) + 2 * int(bool(strong))
 
 
 def _context(evidence):
@@ -185,15 +194,17 @@ def _context(evidence):
 
 
 def _verified_answer(result, sent):
-    """Resolve a selected ID locally or require a complete supported statement."""
     if result.get("resources"):
         return None
-    answer = result["answer"].strip()
+    raw_answer = (result.get("answer") or "").strip()
+    cleaned = re.sub(r"^`+|`+$", "", raw_answer).strip()
+    cleaned = re.sub(r"^source\s*id\s*:\s*", "", cleaned, flags=re.IGNORECASE).strip()
     for item in sent:
         source = item["excerpt"]
-        if answer in (item["source_id"], "Source ID: " + item["source_id"]):
+        sid = str(item["source_id"]).strip()
+        if cleaned == sid or cleaned.lower() == sid.lower():
             return source, item
-        if " ".join(answer.split()) == " ".join(source.split()):
+        if " ".join(cleaned.split()) == " ".join(source.split()):
             return source, item
     return None
 
