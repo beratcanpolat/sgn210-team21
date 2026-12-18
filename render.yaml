@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: sgn210-team21-user-api
+    runtime: docker
+    dockerfilePath: ./PLATFORM/backend/Dockerfile
+    dockerContext: ./PLATFORM/backend
+    plan: free
+    healthCheckPath: /health/ready
+    envVars:
+      - key: SERVICE_NAME
+        value: user-api
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_EXPECTED_HOST
+        sync: false
+      - key: AUTH_CODE_HMAC_KEY
+        sync: false
+      - key: EMAIL_OUTBOX_ENCRYPTION_KEY
+        sync: false
+      - key: CAPABILITY_SECRET_FILE
+        value: /etc/secrets/capability_hmac_key.json
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+
+  - type: web
+    name: sgn210-team21-web
+    runtime: docker
+    dockerfilePath: ./PLATFORM/frontend/Dockerfile
+    dockerContext: ./PLATFORM/frontend
+    plan: free
+    envVars:
+      - key: USER_API_INTERNAL_URL
+        sync: false
+
+databases:
+  - name: sgn210-team21-db
+    plan: free
+    databaseName: platform_app
+    user: platform_app_migrator
+    postgresMajorVersion: "18"
+    ipAllowList: []
