@@ -8,6 +8,14 @@ from .dify_client import DifyAPIError, call_dify_chatflow
 
 SUPPORTED_PRINTER_MODEL_CODES = frozenset({"ender-3-v3-se"})
 
+_PRIVATE_DATA = re.compile(
+    r"""(?:\b(?:api[ _-]?key|access[ _-]?token|password|parola|şifre|api anahtarı)\b["']?\s*(?:[:=]\s*|\s+)|\bbearer\s+)(?:".*?"|'.*?'|[^\r\n]+)"""
+    r"|\b(?:app-|sk-|ghp_|github_pat_|AIza)[\w.-]{10,}"
+    r"|[\w.%+-]{1,128}@[\w.-]+\.\w+"
+    r"|(?<!\w)\+?(?:\d[ ().-]{0,3}){9,14}\d(?!\w)",
+    re.IGNORECASE,
+)
+
 SAFETY_TERMS = (
     "smoke", "fire", "electric shock", "shock", "sparking",
     "burning smell", "burning", "mains", "voltage",
@@ -223,7 +231,8 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
             "Safety-sensitive issue detected. Stop using the printer, keep away from exposed electrical parts, and request qualified human assistance. No repair action has been taken."
         )
 
-    query_tokens = _tokens(normalized)
+    safe_query = _PRIVATE_DATA.sub(" ", unicodedata.normalize("NFKC", text_input)).strip()
+    query_tokens = _tokens(safe_query)
     if not query_tokens:
         return _abstain(
             "insufficient_evidence",
@@ -254,6 +263,9 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     for _, row in ranked:
         chunk_id = str(row["chunk_id"])
         excerpt = row["source_text"].strip()
+        # Never alter an approved excerpt or its provenance.
+        if _PRIVATE_DATA.search(unicodedata.normalize("NFKC", excerpt)):
+            continue
         if chunk_id in seen or any(item["excerpt"] == excerpt for item in evidence):
             continue
         seen.add(chunk_id)
@@ -278,9 +290,9 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
 
     try:
         dify_result = call_dify_chatflow(
-            query=(text_input + "\n\nSelect one relevant approved source. Return only its Source ID, "
+            query=(safe_query + "\n\nSelect one relevant approved source. Return only its Source ID, "
                    "or NONE if the evidence is insufficient."),
-            user_id=user_id or f"platform-{uuid.uuid4()}",
+            user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
         )
     except DifyAPIError:
