@@ -162,7 +162,7 @@ _TERMS = {
     "çarpılma": "warping", "kalkıyor": "warping", "kıvrılıyor": "warping",
     "warp": "warping", "warps": "warping", "warped": "warping", "warping": "warping",
     "üst": "top", "üstünde": "top",
-    "boşluklar": "gaps", "boşluk": "gaps", "gap": "gaps", "gaps": "gaps",
+    "boşluklar": "gaps", "boşluk": "gaps", "gap": "leveling", "gaps": "gaps",
     "delik": "gaps", "delikler": "gaps", "hole": "gaps", "holes": "gaps",
     "hotbed": "hotbed", "ısınmıyor": "hotbed", "ısıtmıyor": "hotbed",
     "heat": "hotbed", "heating": "hotbed",
@@ -345,8 +345,9 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
 
     try:
         dify_result = call_dify_chatflow(
-            query=(safe_query + "\n\nSelect one relevant approved source. Return only its Source ID, "
-                   "or NONE if the evidence is insufficient."),
+            query=(safe_query + "\n\nIMPORTANT: Select the single best matching excerpt from approved_context "
+                   "(matching synonyms such as clogged/jamming, stringing/draping, under-extrusion/insufficient extrusion, "
+                   "leveling/nozzle-to-bed gap). Reply with ONLY its exact Source ID UUID, or NONE if no excerpt applies."),
             user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
         )
