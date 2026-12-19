@@ -22,6 +22,7 @@
   "Nav": {
     "product": "3D Printer Intelligence Platform",
     "diagnosis": "Teşhis",
+    "audit": "QA ve Güvenlik",
     "mailpit": "Yerel e-posta gelen kutusunu aç"
   },
   "Home": {
@@ -267,5 +268,23 @@
     "originalQuote": "Orijinal kılavuz alıntısını göster (EN)",
     "tableLabel": "Tablo",
     "rowLabel": "Satır"
+  },
+  "Audit": {
+    "title": "QA ve Güvenlik Denetimi",
+    "intro": "Kapsam sınırları, elektrik güvenliği eskalasyonu, prompt-injection savunması, PII redaksiyonu, RAG filtreleme ve güvenlik politikasını kapsayan 12 deterministik, Zero-PII sunucu kontrolünü canlı çalıştırın.",
+    "runButton": "Kontrolleri yeniden çalıştır",
+    "running": "Kontroller çalışıyor…",
+    "summaryPass": "{passed} / {total} kontrol geçti",
+    "zeroPii": "Zero-PII bildirimi: guardrail sayaçları yalnızca olay sayılarını tutar; kullanıcı mesajları veya kişisel veriler kaydedilmez.",
+    "colId": "ID",
+    "colName": "Kontrol",
+    "colCategory": "Kategori",
+    "colStatus": "Sonuç",
+    "colDetail": "Detay",
+    "pass": "GEÇTİ",
+    "fail": "KALDI",
+    "guardrailTitle": "Canlı guardrail olay sayaçları (Zero-PII)",
+    "guardrailEmpty": "Bu süreçte henüz bir guardrail olayı kaydedilmedi.",
+    "loadError": "QA denetim kontrolleri yüklenemedi."
   }
 }

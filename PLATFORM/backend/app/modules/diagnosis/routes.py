@@ -9,7 +9,7 @@ from app.db import get_db
 from app.models import DiagnosisRecord
 from app.modules.identity.dependencies import AuthContext, require_csrf, get_auth_context
 from app.modules.identity.rate_limit import enforce_limit
-from .service import diagnose_fault
+from .service import diagnose_fault, run_live_qa_checks
 
 router = APIRouter(prefix="/api/v1/diagnoses", tags=["diagnosis"])
 
@@ -61,6 +61,11 @@ def clear_diagnoses(request: Request, db: DbSession = Depends(get_db), auth: Aut
     res = db.execute(delete(DiagnosisRecord).where(DiagnosisRecord.user_id == auth.user.id))
     db.commit()
     return {"data": {"deleted_count": int(res.rowcount or 0)}}
+
+
+@router.get("/audit")
+def diagnosis_qa_audit():
+    return {"data": run_live_qa_checks()}
 
 
 

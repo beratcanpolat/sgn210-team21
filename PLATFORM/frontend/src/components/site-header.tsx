@@ -10,6 +10,7 @@ export async function SiteHeader() {
     <header className="site-header">
       <Link className="brand" href="/">{nav("product")}</Link>
       <nav className="site-nav" aria-label={common("home")}>
+        <Link href="/audit">{nav("audit")}</Link>
         <AuthNavigation />
         <LocaleSwitcher />
       </nav>

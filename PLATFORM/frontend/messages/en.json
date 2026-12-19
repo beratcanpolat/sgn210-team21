@@ -22,6 +22,7 @@
   "Nav": {
     "product": "3D Printer Intelligence Platform",
     "diagnosis": "Diagnosis",
+    "audit": "QA & Security",
     "mailpit": "Open local email inbox"
   },
   "Home": {
@@ -267,5 +268,23 @@
     "originalQuote": "Show original manual quote",
     "tableLabel": "Table",
     "rowLabel": "Row"
+  },
+  "Audit": {
+    "title": "QA & Security Audit",
+    "intro": "Run 12 deterministic, Zero-PII server-side checks covering scope boundaries, electrical safety escalation, prompt-injection defense, PII redaction, RAG filtering, and security policy.",
+    "runButton": "Re-run live checks",
+    "running": "Running checks…",
+    "summaryPass": "{passed} / {total} checks passed",
+    "zeroPii": "Zero-PII notice: guardrail counters store event counts only — no user messages or personal data are logged.",
+    "colId": "ID",
+    "colName": "Check",
+    "colCategory": "Category",
+    "colStatus": "Result",
+    "colDetail": "Detail",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "guardrailTitle": "Live guardrail event counters (Zero-PII)",
+    "guardrailEmpty": "No guardrail events recorded in this process yet.",
+    "loadError": "Could not load QA audit checks."
   }
 }
