@@ -221,7 +221,8 @@
     "nextStepReviewChunks": "Next step: Approve all pending chunks to build the release manifest hash.",
     "nextStepVersionGates": "Next step: Approve License, Safety, and Security/Privacy gates, then Approve Publication.",
     "nextStepPublish": "Next step: Click 'Publish version' to activate this manual for diagnosis.",
-    "nextStepDone": "All gates complete — this version is published."
+    "nextStepDone": "All gates complete — this version is published.",
+    "sourcePdfUnavailable": "Original PDF preview is unavailable because the container disk restarted. Extracted pages and approved chunks remain intact in PostgreSQL."
   },
   "Diagnosis": {
     "title": "Printer diagnosis",

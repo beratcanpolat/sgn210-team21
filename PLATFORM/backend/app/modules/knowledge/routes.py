@@ -73,6 +73,56 @@ def _storage_path(storage_key: str) -> Path:
     return candidate
 
 
+def _has_blob_table(db: DbSession) -> bool:
+    return bool(db.execute(text("SELECT to_regclass('public.document_source_blobs')")).scalar())
+
+
+def _store_pdf_blob(db: DbSession, version_id: uuid.UUID, pdf_bytes: bytes, source_hash: str) -> None:
+    if not _has_blob_table(db):
+        return
+    db.execute(
+        text(
+            "INSERT INTO document_source_blobs (document_version_id, content, content_sha256) "
+            "VALUES (:vid, :content, :sha) ON CONFLICT (document_version_id) DO NOTHING"
+        ),
+        {"vid": version_id, "content": pdf_bytes, "sha": source_hash},
+    )
+
+
+def _source_pdf_available(db: DbSession, version: DocumentVersion) -> bool:
+    try:
+        path = _storage_path(version.storage_key or "")
+    except APIError:
+        return False
+    if path.is_file() and path.stat().st_size == version.byte_size:
+        return True
+    if not _has_blob_table(db):
+        return False
+    row = db.execute(
+        text("SELECT content_sha256 FROM document_source_blobs WHERE document_version_id = :vid"),
+        {"vid": version.id},
+    ).scalar_one_or_none()
+    return row == version.source_sha256
+
+
+def _resolve_source_pdf(db: DbSession, version: DocumentVersion) -> Path:
+    path = _storage_path(version.storage_key or "")
+    if path.is_file() and path.stat().st_size == version.byte_size and _sha256(path.read_bytes()) == version.source_sha256:
+        return path
+    if _has_blob_table(db):
+        blob = db.execute(
+            text("SELECT content FROM document_source_blobs WHERE document_version_id = :vid"),
+            {"vid": version.id},
+        ).scalar_one_or_none()
+        if blob is not None:
+            raw = bytes(blob)
+            if len(raw) == version.byte_size and _sha256(raw) == version.source_sha256:
+                STORAGE_ROOT.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(raw)
+                return path
+    raise APIError("knowledge_source_integrity_failed", 409)
+
+
 def _run_pdf_worker(path: Path, language: str) -> dict:
     # The sidecar has no database/provider secrets, no internet route and a
     # read-only filesystem; only this API can reach its internal network.
@@ -157,6 +207,7 @@ def get_knowledge_document(
         "security_privacy_approval_status": version.security_privacy_approval_status,
         "publication_approval_status": version.publication_approval_status,
         "release_manifest_sha256": version.release_manifest_sha256,
+        "source_pdf_available": _source_pdf_available(db, version),
     } for version in versions]}}
 
 
@@ -218,6 +269,7 @@ async def upload_knowledge_document(
             document_language=document_language, page_count=0, created_by=auth.user.id,
         ).returning(DocumentVersion.id)).scalar_one()
         version = db.get(DocumentVersion, version_id)
+        _store_pdf_blob(db, version_id, final_path.read_bytes(), source_hash)
         audit(db, request, actor_user_id=auth.user.id, action="knowledge_source_quarantined", resource_type="document_version", resource_id=version_id, outcome="success", metadata={"source_sha256": source_hash, "byte_size": size})
         db.commit()
         stored_path = None
@@ -252,9 +304,7 @@ def extract_knowledge_version(
         raise APIError("resource_not_found", 404)
     if version.publication_status != "quarantined" or version.processing_status not in {"not_started", "failed"}:
         raise APIError("knowledge_version_not_extractable", 409)
-    path = _storage_path(version.storage_key or "")
-    if not path.is_file() or path.stat().st_size != version.byte_size or _sha256(path.read_bytes()) != version.source_sha256:
-        raise APIError("knowledge_source_integrity_failed", 409)
+    path = _resolve_source_pdf(db, version)
     version.processing_status = "extracting"
     db.commit()
     try:
@@ -341,9 +391,7 @@ def get_quarantined_pdf(
     version = db.get(DocumentVersion, version_id)
     if not version:
         raise APIError("resource_not_found", 404)
-    path = _storage_path(version.storage_key or "")
-    if not path.is_file() or _sha256(path.read_bytes()) != version.source_sha256:
-        raise APIError("knowledge_source_integrity_failed", 409)
+    path = _resolve_source_pdf(db, version)
     _audit_read(db, request, auth, version_id, "source_pdf")
     return FileResponse(path, media_type="application/pdf", headers={"Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
 

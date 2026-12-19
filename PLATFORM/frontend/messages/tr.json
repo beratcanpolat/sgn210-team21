@@ -221,7 +221,8 @@
     "nextStepReviewChunks": "Sonraki adım: Yayın manifest hash'inin oluşması için bekleyen tüm chunk'ları onaylayın.",
     "nextStepVersionGates": "Sonraki adım: Lisans, Güvenlik ve Gizlilik kapılarını, ardından Yayın Onayı'nı onaylayın.",
     "nextStepPublish": "Sonraki adım: Kılavuzu teşhis için aktifleştirmek üzere 'Sürümü yayınla' butonuna basın.",
-    "nextStepDone": "Tüm kapılar tamamlandı — bu sürüm yayında."
+    "nextStepDone": "Tüm kapılar tamamlandı — bu sürüm yayında.",
+    "sourcePdfUnavailable": "Konteyner yeniden başladığı için orijinal PDF önizlemesi diskte bulunmuyor. Çıkarılan sayfalar ve onaylı chunk'lar PostgreSQL veritabanında sağlam durmaktadır."
   },
   "Diagnosis": {
     "title": "Yazıcı teşhisi",
