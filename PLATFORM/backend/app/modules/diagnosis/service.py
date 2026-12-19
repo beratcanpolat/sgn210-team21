@@ -209,18 +209,34 @@ def _tokens(value: str) -> set[str]:
     return {w for w in words if len(w) > 2 and w not in _STOP and not w.isdigit()}
 
 
-def _score(query, source):
+def _is_noisy_chunk(source: str, query: set[str]) -> bool:
     if source.lstrip().startswith(":") or ": :" in source:
-        return 0
+        return True
     source_cf = source.casefold()
     if (
         "instructions for use" in source_cf
         and "do not use this printer" in source_cf
         and not (query & {"instructions", "safety", "precaution"})
     ):
-        return 0
+        return True
     if "contents" in source_cf and "about the printer" in source_cf:
+        return True
+    return False
+
+
+def _catalog_priority(row) -> int:
+    source_cf = (row["source_text"] or "").casefold()
+    if "description of the problem:" in source_cf and "possible causes:" in source_cf:
+        return 3
+    if row["physical_page"] in {14, 15, 19, 21}:
+        return 2
+    return 1
+
+
+def _score(query, source):
+    if _is_noisy_chunk(source, query):
         return 0
+    source_cf = source.casefold()
     terms = _tokens(source)
     common = query & terms
     if not common:
@@ -489,16 +505,23 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
         RETRIEVAL_SQL, {"model_code": printer_model_code}
     ).mappings().all()
 
-    ranked = []
+    if not rows:
+        return _abstain(
+            "insufficient_evidence",
+            "I do not have sufficient approved manufacturer evidence to diagnose this fault. Please provide more details or request human review."
+        )
+
+    candidates = []
     for row in rows:
         source_text = row["source_text"] or ""
+        if _is_noisy_chunk(source_text, query_tokens):
+            continue
         score = _score(query_tokens, source_text)
-        if score:
-            ranked.append((score, row))
+        candidates.append((score, _catalog_priority(row), -len(source_text), row))
 
-    ranked.sort(key=lambda item: (-item[0], str(item[1]["chunk_id"])))
+    candidates.sort(key=lambda item: (-item[0], -item[1], -item[2], str(item[3]["chunk_id"])))
 
-    if not ranked:
+    if not candidates:
         return _abstain(
             "insufficient_evidence",
             "I do not have sufficient approved manufacturer evidence to diagnose this fault. Please provide more details or request human review."
@@ -506,7 +529,7 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
 
     evidence = []
     seen = set()
-    for _, row in ranked:
+    for _, _, _, row in candidates:
         chunk_id = str(row["chunk_id"])
         excerpt = row["source_text"].strip()
         # Never alter an approved excerpt or its provenance.
@@ -527,7 +550,7 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
             "label": "Approved manufacturer knowledge",
             "excerpt": excerpt,
         })
-        if len(evidence) == 3:
+        if len(evidence) == 14:
             break
 
     approved_context, sent = _context(evidence)
@@ -536,14 +559,13 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
 
     try:
         dify_result = call_dify_chatflow(
-            query=(safe_query + "\n\nIMPORTANT: Select the single best matching excerpt from approved_context "
-                   "(matching EN/TR synonyms: first layer/ilk katman/tutunmuyor -> adhere to the platform; "
-                   "clogged/tıkanmış/jamming -> No extrusion / Filament jamming; "
-                   "stringing/iplikler/draping -> Wire drawing or draping; "
-                   "layer shifting/katman kayması/kaymış -> loose X-axis and Y-axis belts; "
-                   "under-extrusion/yetersiz/ince -> Insufficient extrusion; "
-                   "bed leveling/tabla mesafe eşit değil -> 4.1 Leveling). "
-                   "Reply with ONLY ONE exact Source ID UUID (never two) and no other text, or NONE if no excerpt applies."),
+            query=(
+                safe_query
+                + "\n\nAnalyze the user's printer problem semantically (handling English, Turkish, synonyms, and typos). "
+                "Select the single most relevant approved excerpt from approved_context above. "
+                "Reply with ONLY ONE exact Source ID UUID and no other text, or reply NONE if none of the excerpts apply "
+                "(for example unconfirmed specifications like 2.85mm filament or unrelated questions)."
+            ),
             user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
         )

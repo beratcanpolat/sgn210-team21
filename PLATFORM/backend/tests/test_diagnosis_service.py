@@ -109,7 +109,8 @@ def test_heading_does_not_authorize_an_invented_instruction(monkeypatch):
     assert result["status"] == "needs_human_review" and not result["evidence"]
 
 
-def test_unsupported_fault_abstains_without_evidence():
+def test_unsupported_fault_abstains_without_evidence(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", lambda **kw: {"answer": "NONE"})
     db = FakeDB([approved_chunk()])
     result = diagnose_fault(
         db, "The screen shows an unknown code", "ender-3-v3-se"
@@ -485,3 +486,32 @@ def test_uneven_finished_print_surface_selects_first_approved_source(monkeypatch
     assert result["status"] == "answered"
     assert result["evidence"][0]["source_id"] == str(p14["chunk_id"])
     assert result["evidence"][0]["physical_page"] == 14
+
+
+def test_freeform_turkish_typos_reach_dify_with_approved_catalog(monkeypatch):
+    p14 = approved_chunk("4.1 Leveling Select Leveling with the knob and wait for auto leveling.")
+    p14["physical_page"] = 14
+    p19 = approved_chunk(
+        "The nozzle is too far away from the platform, so the filaments can not adhere to the platform."
+    )
+    p19["physical_page"] = 19
+    row1 = approved_chunk(
+        "No.: 1\nDescription of the problem: No extrusion of filaments\nPossible causes: 1) Filament jamming"
+    )
+    row1["physical_page"] = 23
+    seen_calls = []
+
+    def fake_semantic(query, user_id, approved_context):
+        seen_calls.append(approved_context)
+        if len(seen_calls) == 1:
+            assert str(p14["chunk_id"]) in approved_context
+            assert str(p19["chunk_id"]) in approved_context
+            assert str(row1["chunk_id"]) in approved_context
+            return {"answer": str(p19["chunk_id"])}
+        return {"answer": "1. Nozul platformdan çok uzakta, bu nedenle filamentler platforma yapışamıyor."}
+
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_semantic)
+    result = diagnose_fault(FakeDB([p14, p19, row1]), "yğzey bozuk", "ender-3-v3-se", locale="tr")
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["physical_page"] == 19
+    assert len(seen_calls) == 2
