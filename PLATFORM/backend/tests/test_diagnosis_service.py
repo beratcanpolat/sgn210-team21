@@ -306,3 +306,32 @@ def test_turkish_locale_returns_turkish_structured_headings(monkeypatch):
     ):
         assert heading in result["answer"]
     assert "Fiziksel sayfa 23" in result["answer"]
+
+
+def test_first_layer_adhesion_prefers_page19_over_leveling_and_toc(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    toc_chunk = approved_chunk("Contents 1. About the Printer 01 4.1 Leveling 10")
+    toc_chunk["physical_page"] = 4
+    leveling_chunk = approved_chunk("4.1 Leveling Select Leveling with the knob and wait for auto leveling.")
+    leveling_chunk["physical_page"] = 14
+    adhesion_chunk = approved_chunk(
+        "4. Operation and Use\n15\nThe nozzle is too far away from the platform, "
+        "so the filaments can not adhere to the platform. Try to maintain a distance of approximately 0.1 mm."
+    )
+    adhesion_chunk["physical_page"] = 19
+    result = diagnose_fault(
+        FakeDB([toc_chunk, leveling_chunk, adhesion_chunk]),
+        "the first layer does not stick to the build surface.",
+        "ender-3-v3-se",
+    )
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["physical_page"] == 19
+    for heading in (
+        "Problem Summary",
+        "Possible Causes",
+        "Recommended Checks",
+        "Suggested Solutions",
+        "Safety Warning",
+        "Sources",
+    ):
+        assert heading in result["answer"]

@@ -195,7 +195,7 @@ def _tokens(value: str) -> set[str]:
     )
     value = re.sub(
         r"\b(?:first layer|build surface|baskı yüzeyi|bed adhesion|not stick\w*)\b",
-        "adhesion leveling",
+        "adhesion",
         value,
     )
     value = re.sub(r"\bunder-?extrusion\b", "insufficient extrusion", value)
@@ -210,6 +210,8 @@ def _score(query, source):
         and "do not use this printer" in source_cf
         and not (query & {"instructions", "safety", "precaution"})
     ):
+        return 0
+    if "contents" in source_cf and "about the printer" in source_cf:
         return 0
     terms = _tokens(source)
     common = query & terms
@@ -463,8 +465,10 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     try:
         dify_result = call_dify_chatflow(
             query=(safe_query + "\n\nIMPORTANT: Select the single best matching excerpt from approved_context "
-                   "(matching synonyms such as clogged/jamming, stringing/draping, under-extrusion/insufficient extrusion, "
-                   "leveling/nozzle-to-bed gap). Reply with ONLY its exact Source ID UUID, or NONE if no excerpt applies."),
+                   "(matching synonyms such as first layer not sticking/build surface -> adhere to the platform, "
+                   "clogged/jamming, stringing/draping, under-extrusion/insufficient extrusion, "
+                   "leveling/nozzle-to-bed gap). Reply with ONLY ONE exact Source ID UUID (never two) and no other text, "
+                   "or NONE if no excerpt applies."),
             user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
         )
