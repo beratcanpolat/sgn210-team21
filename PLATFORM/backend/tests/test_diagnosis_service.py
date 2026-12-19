@@ -387,3 +387,66 @@ def test_malformed_empty_header_table_chunk_is_skipped(monkeypatch):
     assert result["status"] == "answered"
     assert result["evidence"][0]["source_id"] == str(good["chunk_id"])
     assert ": :" not in result["answer"]
+
+
+def test_turkish_locale_uses_llm_translation_when_valid(monkeypatch):
+    row1 = approved_chunk(
+        "No.: 1\n"
+        "Description of the problem: No extrusion of filaments as printing begins\n"
+        "Possible causes: 1) Filaments not loaded in place 2) Extruder planning 3) Filament jamming"
+    )
+    row1["physical_page"] = 23
+    calls = {"n": 0}
+
+    def fake_two_step(query, user_id, approved_context):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"answer": str(row1["chunk_id"])}
+        return {
+            "answer": (
+                "1. Filament yerine tam olarak yüklenmemiş\n"
+                "2. Ekstrüder planlama/ayar sorunu\n"
+                "3. Filament sıkışması"
+            )
+        }
+
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_two_step)
+    result = diagnose_fault(
+        FakeDB([row1]),
+        "filament takılı, ancak baskı sırasında dışarı çıkmıyor",
+        "ender-3-v3-se",
+        locale="tr",
+    )
+    assert calls["n"] == 2
+    assert result["status"] == "answered"
+    assert "Türkçe çeviri" in result["answer"]
+    assert "Filament yerine tam olarak yüklenmemiş" in result["answer"]
+    assert "Filament sıkışması" in result["answer"]
+    assert result["evidence"][0]["excerpt"] == row1["source_text"]
+
+
+def test_turkish_translation_error_falls_back_cleanly(monkeypatch):
+    row1 = approved_chunk(
+        "No.: 1\n"
+        "Description of the problem: No extrusion of filaments as printing begins\n"
+        "Possible causes: 1) Filaments not loaded in place 2) Extruder planning 3) Filament jamming"
+    )
+    row1["physical_page"] = 23
+    calls = {"n": 0}
+
+    def fake_fail_translate(query, user_id, approved_context):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"answer": str(row1["chunk_id"])}
+        raise diagnosis_service.DifyAPIError("timeout")
+
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_fail_translate)
+    result = diagnose_fault(
+        FakeDB([row1]),
+        "filament takılı, ancak baskı sırasında dışarı çıkmıyor",
+        "ender-3-v3-se",
+        locale="tr",
+    )
+    assert result["status"] == "answered"
+    assert "Filaments not loaded in place" in result["answer"]
+    assert "Türkçe çeviri" not in result["answer"]

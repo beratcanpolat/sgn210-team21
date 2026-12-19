@@ -310,10 +310,16 @@ def _split_manual_items(raw_excerpt: str) -> tuple[str, list[str]]:
     for ln in lines:
         if re.fullmatch(r"\d+", ln):
             continue
-        if re.fullmatch(r"\d+(?:\.\d+)*\s+(?:Operation and Use|Equipment Maintenance|Equipment Parameters|Assembly Procedure|Leveling)", ln, flags=re.IGNORECASE):
+        if re.fullmatch(r"\d+(?:\.\d+)*\.?\s+(?:Operation and Use|Equipment Maintenance|Equipment Parameters|Assembly Procedure|Leveling)", ln, flags=re.IGNORECASE):
             continue
         cleaned_lines.append(ln)
     joined = " ".join(cleaned_lines).strip() or " ".join(lines).strip()
+    joined = re.sub(
+        r"^\d+(?:\.\d+)*\.?\s+(?:Operation and Use|Equipment Maintenance|Equipment Parameters|Assembly Procedure|Leveling)\s*",
+        "",
+        joined,
+        flags=re.IGNORECASE,
+    ).strip()
     # Split numbered items like "1. ... 2. ..." or sentences cleanly.
     numbered = [p.strip(" ;") for p in re.split(r"(?:^|\s)\d+[.)]\s+", joined) if p.strip(" ;")]
     if len(numbered) >= 2:
@@ -323,7 +329,55 @@ def _split_manual_items(raw_excerpt: str) -> tuple[str, list[str]]:
     return "", items
 
 
-def _format_structured_answer(safe_query: str, cited: dict, locale: str = "en") -> str:
+def _translate_items_to_tr(items: list[str], cited: dict) -> list[str] | None:
+    if not items:
+        return None
+    numbered_src = "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+    query = (
+        "Translate ONLY the numbered items below from English into clear, accurate Turkish. "
+        "Preserve all numbers, units (e.g. 0.1 mm, X-axis, Y-axis, TF card, NTC), and exact technical meaning. "
+        "Do NOT add new steps, causes, or advice. "
+        "Return ONLY the translated items in the exact same numbered format (1. ..., 2. ...):\n\n"
+        + numbered_src
+    )
+    try:
+        res = call_dify_chatflow(
+            query=query,
+            user_id=f"platform-tr-{uuid.uuid4()}",
+            approved_context=(
+                f"Source ID: {cited['source_id']}\nPage: {cited['physical_page']}\n"
+                f"Approved excerpt:\n{cited['excerpt']}"
+            ),
+        )
+    except DifyAPIError:
+        return None
+    raw = (res.get("answer") or "").strip()
+    if not raw:
+        return None
+    matches = re.findall(r"(?m)^\s*\d+[.)]\s+(.+?)\s*$", raw)
+    if len(matches) != len(items):
+        return None
+    translated = [m.strip() for m in matches]
+    if any(not line for line in translated):
+        return None
+    orig_joined = " ".join(items)
+    trans_joined = " ".join(translated)
+    if len(trans_joined) > max(len(orig_joined) * 3, 600):
+        return None
+    orig_low = orig_joined.casefold()
+    trans_low = trans_joined.casefold()
+    for term in SAFETY_TERMS:
+        if term in trans_low and term not in orig_low:
+            return None
+    return translated
+
+
+def _format_structured_answer(
+    safe_query: str,
+    cited: dict,
+    locale: str = "en",
+    translated_items: list[str] | None = None,
+) -> str:
     summary_text = re.sub(r"\s+", " ", safe_query).strip().rstrip()
     if len(summary_text) > 220:
         summary_text = summary_text[:217].rstrip() + "..."
@@ -331,15 +385,19 @@ def _format_structured_answer(safe_query: str, cited: dict, locale: str = "en") 
     if not items:
         items = [unicodedata.normalize("NFKC", cited["excerpt"]).strip()]
 
-    checks, solutions = [], []
-    for item in items:
-        low = item.casefold()
-        if any(w in low for w in _CHECK_WORDS):
-            checks.append(item)
-        if any(w in low for w in _ACTION_WORDS):
-            solutions.append(item)
-
     is_tr = locale == "tr"
+    has_tr_translation = bool(is_tr and translated_items and len(translated_items) == len(items))
+    display_items = translated_items if has_tr_translation else items
+
+    checks, solutions = [], []
+    for idx, item in enumerate(items):
+        low = item.casefold()
+        disp = display_items[idx]
+        if any(w in low for w in _CHECK_WORDS):
+            checks.append(disp)
+        if any(w in low for w in _ACTION_WORDS):
+            solutions.append(disp)
+
     if not checks:
         checks = [
             "Alınan kılavuz alıntısı yukarıdaki maddeler dışında ek bir tanısal kontrol adımı içermemektedir."
@@ -347,18 +405,23 @@ def _format_structured_answer(safe_query: str, cited: dict, locale: str = "en") 
             else "The retrieved documentation excerpt does not provide additional diagnostic steps beyond the listed items."
         ]
     if not solutions:
-        solutions = list(items)
+        solutions = list(display_items)
 
-    cause_items = items
+    cause_items = list(display_items)
     if desc and desc.casefold() not in " ".join(items).casefold():
         summary_line = f"{summary_text} ({desc})" if summary_text else desc
     else:
         summary_line = summary_text or desc or "Reported printer issue"
 
     if is_tr:
+        causes_heading = (
+            "Olası Nedenler (kılavuzdan Türkçe çeviri — orijinal alıntı aşağıdadır)"
+            if has_tr_translation
+            else "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)"
+        )
         headings = (
             "Sorun Özeti",
-            "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)",
+            causes_heading,
             "Önerilen Kontroller",
             "Önerilen Çözümler",
             "Güvenlik Uyarısı",
@@ -495,7 +558,15 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     raw_excerpt, cited = verified
     if any(term in raw_excerpt.casefold() for term in SAFETY_TERMS):
         return _abstain("safety_sensitive", "Safety-sensitive evidence requires qualified human review.")
-    formatted_answer = _format_structured_answer(safe_query, cited, locale=locale)
+    translated_items = None
+    if locale == "tr":
+        _, manual_items = _split_manual_items(cited["excerpt"])
+        if not manual_items:
+            manual_items = [unicodedata.normalize("NFKC", cited["excerpt"]).strip()]
+        translated_items = _translate_items_to_tr(manual_items, cited)
+    formatted_answer = _format_structured_answer(
+        safe_query, cited, locale=locale, translated_items=translated_items
+    )
     return {
         "status": "answered",
         "answer": formatted_answer,
