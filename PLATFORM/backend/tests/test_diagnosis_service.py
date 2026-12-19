@@ -172,18 +172,18 @@ def test_wrapped_single_uuid_verifies_excerpt(monkeypatch):
     assert "Sources" in result["answer"]
 
 
-def test_multiple_uuids_or_none_abstains(monkeypatch):
+def test_none_abstains_and_multiple_approved_uuids_select_first(monkeypatch):
     c1 = approved_chunk("First layer adhesion step one.")
     c2 = approved_chunk("First layer adhesion step two.")
     db = FakeDB([c1, c2])
     monkeypatch.setattr(
         diagnosis_service,
         "call_dify_chatflow",
-        lambda **kw: {"answer": f"{c1['chunk_id']} and {c2['chunk_id']}"},
+        lambda **kw: {"answer": f"Approved Sources:\nSource ID: {c1['chunk_id']}\nSource ID: {c2['chunk_id']}"},
     )
     r_multi = diagnose_fault(db, "first layer adhesion", "ender-3-v3-se")
-    assert r_multi["status"] == "needs_human_review"
-    assert r_multi["evidence"] == []
+    assert r_multi["status"] == "answered"
+    assert r_multi["evidence"][0]["source_id"] == str(c1["chunk_id"])
 
     monkeypatch.setattr(
         diagnosis_service,
@@ -452,3 +452,36 @@ def test_turkish_translation_error_falls_back_cleanly(monkeypatch):
     assert result["status"] == "answered"
     assert "Filaments not loaded in place" in result["answer"]
     assert "Türkçe çeviri" not in result["answer"]
+
+
+def test_uneven_finished_print_surface_selects_first_approved_source(monkeypatch):
+    p14 = approved_chunk("4.1 Leveling Select Leveling with the knob and wait for auto leveling.")
+    p14["physical_page"] = 14
+    p19 = approved_chunk(
+        "The nozzle is too far away from the platform, so the filaments can not adhere to the platform."
+    )
+    p19["physical_page"] = 19
+    calls = {"n": 0}
+
+    def fake_multi_then_tr(query, user_id, approved_context):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {
+                "answer": (
+                    "Approved Sources\n"
+                    f"Source ID: {p14['chunk_id']} (Page 14)\n"
+                    f"Source ID: {p19['chunk_id']} (Page 19)"
+                )
+            }
+        return {"answer": "1. Düğme ile Leveling seçin ve otomatik seviyelemeyi bekleyin."}
+
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_multi_then_tr)
+    result = diagnose_fault(
+        FakeDB([p14, p19]),
+        "bitmiş baskının yüzeyi düzensiz",
+        "ender-3-v3-se",
+        locale="tr",
+    )
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["source_id"] == str(p14["chunk_id"])
+    assert result["evidence"][0]["physical_page"] == 14

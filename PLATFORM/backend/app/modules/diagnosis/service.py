@@ -156,7 +156,7 @@ _TERMS = {
     "ilk": "first", "katman": "layer", "katmanda": "layer", "katmanın": "layer",
     "katmanlar": "layer", "katmanları": "layer", "katmanlara": "layer",
     "tabla": "bed", "tablaya": "bed", "yatak": "bed", "yüzeye": "adhesion",
-    "yüzey": "adhesion", "yüzeyine": "adhesion",
+    "yüzey": "adhesion", "yüzeyi": "adhesion", "yüzeyine": "adhesion",
     "yapışmıyor": "adhesion", "yapışmaz": "adhesion",
     "tutunmuyor": "adhesion", "tutunmaz": "adhesion",
     "stick": "adhesion", "sticks": "adhesion", "sticking": "adhesion", "stuck": "adhesion",
@@ -276,9 +276,14 @@ def _verified_answer(result, sent):
             return source, item
     if cleaned.upper() != "NONE":
         lowered = raw_answer.lower()
-        matches = [item for item in sent if str(item["source_id"]).strip().lower() in lowered]
-        if len(matches) == 1:
-            chosen = matches[0]
+        found = []
+        for item in sent:
+            pos = lowered.find(str(item["source_id"]).strip().lower())
+            if pos >= 0:
+                found.append((pos, item))
+        if found:
+            found.sort(key=lambda pair: pair[0])
+            chosen = found[0][1]
             return chosen["excerpt"], chosen
     return None
 
