@@ -115,6 +115,7 @@ export function KnowledgeAdminPanel({ locale }: { locale: Locale }) {
     try {
       await apiRequest(`/admin/knowledge-versions/${versionId}/publish`, locale, { method: "POST", body: {} });
       await loadDocument(selectedDocument);
+      setMessage(t("versionPublished"));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t("actionFailed")); }
     finally { setBusy(false); }
   }
@@ -128,6 +129,29 @@ export function KnowledgeAdminPanel({ locale }: { locale: Locale }) {
   }
 
   const itemFor = (id: string | null) => id ? items.find((item) => item.id === id) : undefined;
+
+  const summary = useMemo(() => {
+    const sparsePages = pages.filter((p) => (p.native_text ?? "").trim().length < 30).length;
+    const flaggedPages = pages.filter((p) => p.review_flags.length > 0).map((p) => p.physical_page_number);
+    const pendingPages = items.filter((i) => i.document_page_id && i.review_status !== "approved").length;
+    const pendingTables = items.filter((i) => (i.document_table_id || i.document_table_row_id) && i.review_status !== "approved").length;
+    const pendingChunks = items.filter((i) => i.document_chunk_id && i.review_status !== "approved").length;
+    let nextStepKey = "nextStepDone";
+    if (!selectedVersion || selectedVersion.processing_status !== "extracted") nextStepKey = "nextStepExtract";
+    else if (selectedVersion.publication_status === "published") nextStepKey = "nextStepDone";
+    else if (rationale.trim().length < 8) nextStepKey = "nextStepRationale";
+    else if (pendingPages > 0 || pendingTables > 0) nextStepKey = "nextStepReviewPages";
+    else if (chunks.length === 0) nextStepKey = "nextStepCreateChunks";
+    else if (pendingChunks > 0) nextStepKey = "nextStepReviewChunks";
+    else if (
+      selectedVersion.license_use_status !== "approved_for_internal_use" ||
+      selectedVersion.safety_approval_status !== "approved" ||
+      selectedVersion.security_privacy_approval_status !== "approved" ||
+      selectedVersion.publication_approval_status !== "approved"
+    ) nextStepKey = "nextStepVersionGates";
+    else nextStepKey = "nextStepPublish";
+    return { sparsePages, flaggedPages, pendingPages, pendingTables, pendingChunks, nextStepKey };
+  }, [pages, items, chunks, selectedVersion, rationale]);
 
   return <main className="page-shell">
     <section className="form-card" aria-labelledby="knowledge-title">
@@ -164,6 +188,13 @@ export function KnowledgeAdminPanel({ locale }: { locale: Locale }) {
 
     {selectedVersion && <section className="form-card">
       <h2>{t("reviewWorkspace")}</h2>
+      <div className="panel" aria-live="polite">
+        <h3>{t("qualitySummaryTitle")}</h3>
+        <p>{t("qualityStats", { pages: pages.length, sparse: summary.sparsePages, flagged: summary.flaggedPages.length, tables: tables.length, chunks: chunks.length })}</p>
+        {summary.flaggedPages.length > 0 && <p>{t("flaggedPageNumbers")} {summary.flaggedPages.join(", ")}</p>}
+        <p>{t("pendingSummary", { pages: summary.pendingPages, tables: summary.pendingTables, chunks: summary.pendingChunks })}</p>
+        <p className="status-message info"><strong>{t(summary.nextStepKey)}</strong></p>
+      </div>
       <label>{t("rationale")}<textarea value={rationale} onChange={(event) => setRationale(event.target.value)} minLength={8} maxLength={2000} rows={3} /></label>
       {pages.map((page) => <article key={page.id} className="review-page">
         <h3>{t("physicalPage")} {page.physical_page_number}{page.printed_page_label ? ` · ${t("printedPage")} ${page.printed_page_label}` : ""} · {statusLabel(page.review_status)}</h3>

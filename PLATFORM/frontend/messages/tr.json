@@ -208,7 +208,20 @@
     "approvedForInternalUse": "Dahili kullanım onaylı",
     "completed": "Tamamlandı",
     "notRequired": "Gerekli değil",
-    "needsReview": "İnceleme gerekli"
+    "needsReview": "İnceleme gerekli",
+    "versionPublished": "Sürüm yayınlandı ve teşhis için aktif hale geldi.",
+    "qualitySummaryTitle": "Çıkarım kalitesi ve onay kontrol listesi",
+    "qualityStats": "Sayfa: {pages} · Az metinli/OCR sayfa (<30 karakter): {sparse} · Uyarı işaretli sayfa: {flagged} · Tablo: {tables} · Chunk: {chunks}",
+    "flaggedPageNumbers": "Çıkarım uyarısı olan sayfalar:",
+    "pendingSummary": "Onay bekleyenler — Sayfa: {pages} · Tablo/satır: {tables} · Chunk: {chunks}",
+    "nextStepExtract": "Sonraki adım: PDF sayfalarını ve tabloları çıkarmak için çıkarımı başlatın.",
+    "nextStepRationale": "Sonraki adım: Onay butonlarını kullanmadan önce en az 8 karakterlik gerekçe yazın.",
+    "nextStepReviewPages": "Sonraki adım: Chunk önizlemesi oluşturmadan önce bekleyen tüm sayfa, tablo ve satırları onaylayın.",
+    "nextStepCreateChunks": "Sonraki adım: Kaynak bağlantılı chunk'ları üretmek için 'Chunk önizlemesi oluştur' butonuna basın.",
+    "nextStepReviewChunks": "Sonraki adım: Yayın manifest hash'inin oluşması için bekleyen tüm chunk'ları onaylayın.",
+    "nextStepVersionGates": "Sonraki adım: Lisans, Güvenlik ve Gizlilik kapılarını, ardından Yayın Onayı'nı onaylayın.",
+    "nextStepPublish": "Sonraki adım: Kılavuzu teşhis için aktifleştirmek üzere 'Sürümü yayınla' butonuna basın.",
+    "nextStepDone": "Tüm kapılar tamamlandı — bu sürüm yayında."
   },
   "Diagnosis": {
     "title": "Yazıcı teşhisi",

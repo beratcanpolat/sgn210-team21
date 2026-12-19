@@ -208,7 +208,20 @@
     "approvedForInternalUse": "Approved for internal use",
     "completed": "Completed",
     "notRequired": "Not required",
-    "needsReview": "Needs review"
+    "needsReview": "Needs review",
+    "versionPublished": "Version published and active for diagnosis.",
+    "qualitySummaryTitle": "Extraction quality & approval checklist",
+    "qualityStats": "Pages: {pages} · Sparse/OCR pages (<30 chars): {sparse} · Flagged pages: {flagged} · Tables: {tables} · Chunks: {chunks}",
+    "flaggedPageNumbers": "Pages with extraction flags:",
+    "pendingSummary": "Pending approvals — Pages: {pages} · Tables/rows: {tables} · Chunks: {chunks}",
+    "nextStepExtract": "Next step: Run extraction to parse PDF pages and tables.",
+    "nextStepRationale": "Next step: Enter a rationale (at least 8 characters) before clicking approve buttons.",
+    "nextStepReviewPages": "Next step: Approve all pending pages, tables, and table rows before creating chunk previews.",
+    "nextStepCreateChunks": "Next step: Click 'Create chunk preview' to generate source-linked chunks.",
+    "nextStepReviewChunks": "Next step: Approve all pending chunks to build the release manifest hash.",
+    "nextStepVersionGates": "Next step: Approve License, Safety, and Security/Privacy gates, then Approve Publication.",
+    "nextStepPublish": "Next step: Click 'Publish version' to activate this manual for diagnosis.",
+    "nextStepDone": "All gates complete — this version is published."
   },
   "Diagnosis": {
     "title": "Printer diagnosis",

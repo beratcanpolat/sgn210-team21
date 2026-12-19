@@ -69,7 +69,8 @@ def previews(pages, rows, page_count):
     result = []
     for page in pages:
         _check(page.review_status == "approved")
-        ocr = not (page.native_text or "").strip()
+        native_clean = (page.native_text or "").strip()
+        ocr = bool((page.ocr_text or "").strip()) and len(native_clean) < 30
         source = (page.ocr_text if ocr else page.native_text) or ""
         if source:
             _check(_digest(source) == (page.ocr_text_sha256 if ocr else page.native_text_sha256))
