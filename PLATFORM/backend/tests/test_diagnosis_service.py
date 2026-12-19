@@ -144,3 +144,96 @@ def test_missing_or_unsupported_printer_model_abstains_without_query():
         assert result["evidence"] == []
         assert result["escalation_reason"] == "unsupported_printer_model"
         assert not db.executed
+
+
+def test_wrapped_single_uuid_verifies_excerpt(monkeypatch):
+    chunk = approved_chunk()
+    sid = str(chunk["chunk_id"])
+    monkeypatch.setattr(
+        diagnosis_service,
+        "call_dify_chatflow",
+        lambda **kw: {"answer": f"Matching Source ID: {sid}."},
+    )
+    result = diagnose_fault(FakeDB([chunk]), "first layer adhesion", "ender-3-v3-se")
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["source_id"] == sid
+    assert result["answer"] == chunk["source_text"]
+
+
+def test_multiple_uuids_or_none_abstains(monkeypatch):
+    c1 = approved_chunk("First layer adhesion step one.")
+    c2 = approved_chunk("First layer adhesion step two.")
+    db = FakeDB([c1, c2])
+    monkeypatch.setattr(
+        diagnosis_service,
+        "call_dify_chatflow",
+        lambda **kw: {"answer": f"{c1['chunk_id']} and {c2['chunk_id']}"},
+    )
+    r_multi = diagnose_fault(db, "first layer adhesion", "ender-3-v3-se")
+    assert r_multi["status"] == "needs_human_review"
+    assert r_multi["evidence"] == []
+
+    monkeypatch.setattr(
+        diagnosis_service,
+        "call_dify_chatflow",
+        lambda **kw: {"answer": "NONE"},
+    )
+    r_none = diagnose_fault(db, "first layer adhesion", "ender-3-v3-se")
+    assert r_none["status"] == "needs_human_review"
+    assert r_none["evidence"] == []
+
+
+def test_troubleshooting_row_beats_page3_boilerplate(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    page3 = approved_chunk(
+        "Instructions for Use\n1. Do not use this printer by methods not described in this manual. "
+        "Keep the nozzle and filament away from children."
+    )
+    page3["physical_page"] = 3
+    row1 = approved_chunk(
+        "No.: 1\nDescription of the problem: No extrusion of filaments as printing begins\n"
+        "Possible causes: 1) Filaments not loaded in place 2) Extruder planning 3) Filament jamming"
+    )
+    row1["physical_page"] = 23
+    result = diagnose_fault(
+        FakeDB([page3, row1]),
+        "extrusion becomes interrupted and the nozzle may be clogged.",
+        "ender-3-v3-se",
+    )
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["physical_page"] == 23
+
+
+def test_en_tr_scenario_phrases_match_approved_chunks(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    chunks = [
+        approved_chunk(
+            "4. Operation and Use\n15\nThe nozzle is too far away from the platform, "
+            "so the filaments can not adhere to the platform."
+        ),
+        approved_chunk(
+            "No.: 4\nDescription of the problem: Wire drawing or draping\n"
+            "Possible causes: 1) Too little drawback distance"
+        ),
+        approved_chunk(
+            "No.: 8\nDescription of the problem: What can I do about loose X-axis and Y-axis belts?\n"
+            "Possible causes: Tighten the X-axis and Y-axis adjustment screws."
+        ),
+        approved_chunk(
+            "No.: 1\nDescription of the problem: No extrusion of filaments as printing begins\n"
+            "Possible causes: 1) Filaments not loaded in place 3) Filament jamming"
+        ),
+    ]
+    for idx, pg in enumerate((19, 23, 23, 23)):
+        chunks[idx]["physical_page"] = pg
+
+    cases = [
+        ("ilk katman baskı yüzeyine tutunmuyor", 19),
+        ("thin strings appear between separate printed areas", 23),
+        ("upper print layers appear offset from the lower layers", 23),
+        ("filament takılı, ancak baskı sırasında dışarı çıkmıyor", 23),
+    ]
+    for query, expected_page in cases:
+        res = diagnose_fault(FakeDB(chunks), query, "ender-3-v3-se")
+        assert res["status"] == "answered", f"Failed for: {query}"
+        assert res["evidence"][0]["physical_page"] == expected_page, f"Wrong page for: {query}"

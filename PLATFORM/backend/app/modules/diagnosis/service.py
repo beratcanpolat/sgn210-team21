@@ -146,46 +146,94 @@ _STOP = set("the and are does how why can for when not with that this printer pr
             "issue ender creality cause causes possible description what using yazıcı yazıcım neden "
             "sorun sorunları nasıl benim için bir oluyor yapıyor var".split())
 _TERMS = {
-    "filaments": "filament", "ekstrüzyon": "extrusion", "yetersiz": "insufficient",
-    "az": "insufficient", "ilk": "first", "katman": "layer", "katmanda": "layer",
-    "katmanın": "layer", "tabla": "bed", "tablaya": "bed", "yatak": "bed",
-    "yapışmıyor": "adhesion", "adhere": "adhesion", "çarpılma": "warping",
-    "kalkıyor": "warping", "kıvrılıyor": "warping", "üst": "top", "üstünde": "top",
-    "boşluklar": "gaps", "boşluk": "gaps", "delik": "holes", "delikler": "holes",
-    "hafıza": "memory", "bellek": "memory", "kart": "card", "kartı": "card",
-    "kartını": "card", "kayış": "belts", "kayışlar": "belts", "belt": "belts",
-    "gevşek": "loose", "sıcaklık": "temperature", "temperatures": "temperature",
-    "nozul": "nozzle", "stringing": "draping", "ipliklenme": "draping",
-    "stick": "adhesion", "sticks": "adhesion", "stuck": "adhesion",
+    "filaments": "filament",
+    "ekstrüzyon": "extrusion", "extrude": "extrusion", "extruding": "extrusion",
+    "under-extrusion": "insufficient", "underextrusion": "insufficient",
+    "yetersiz": "insufficient", "az": "insufficient", "insuficient": "insufficient",
+    "thinner": "insufficient", "thin": "insufficient", "ince": "insufficient",
+    "ilk": "first", "katman": "layer", "katmanda": "layer", "katmanın": "layer",
+    "tabla": "bed", "tablaya": "bed", "yatak": "bed", "yüzeye": "adhesion",
+    "yapışmıyor": "adhesion", "yapışmaz": "adhesion",
+    "tutunmuyor": "adhesion", "tutunmaz": "adhesion",
+    "stick": "adhesion", "sticks": "adhesion", "sticking": "adhesion", "stuck": "adhesion",
     "adhere": "adhesion", "adheres": "adhesion", "adhesion": "adhesion",
-    "gap": "leveling", "uneven": "leveling", "bed": "leveling",
+    "levelling": "leveling", "leveling": "leveling", "seviyeleme": "leveling",
+    "kalibrasyon": "leveling", "uneven": "leveling", "düzensiz": "leveling", "eşit": "leveling",
+    "çarpılma": "warping", "kalkıyor": "warping", "kıvrılıyor": "warping",
+    "warp": "warping", "warps": "warping", "warped": "warping", "warping": "warping",
+    "üst": "top", "üstünde": "top",
+    "boşluklar": "gaps", "boşluk": "gaps", "gap": "gaps", "gaps": "gaps",
+    "delik": "gaps", "delikler": "gaps", "hole": "gaps", "holes": "gaps",
+    "hotbed": "hotbed", "ısınmıyor": "hotbed", "ısıtmıyor": "hotbed",
+    "heat": "hotbed", "heating": "hotbed",
+    "hafıza": "memory", "bellek": "memory", "memory": "memory",
+    "kart": "card", "kartı": "card", "kartını": "card", "card": "card",
+    "kayış": "belts", "kayışlar": "belts", "belt": "belts", "belts": "belts",
+    "shift": "belts", "shifting": "belts", "offset": "belts",
+    "kayma": "belts", "kayması": "belts", "kaymış": "belts", "kayıyor": "belts",
+    "gevşek": "loose", "loose": "loose",
+    "sıcaklık": "temperature", "temperatures": "temperature", "temperature": "temperature",
+    "thermistor": "temperature", "termistör": "temperature",
+    "nozul": "nozzle", "nozzle": "nozzle",
+    "string": "draping", "strings": "draping", "stringing": "draping",
+    "iplik": "draping", "ipliklenme": "draping", "saçak": "draping", "saçaklanma": "draping",
+    "draping": "draping",
     "clog": "jamming", "clogged": "jamming", "jam": "jamming", "jammed": "jamming",
-    "insuficient": "insufficient", "extrude": "extrusion", "extruding": "extrusion",
+    "jamming": "jamming", "tıkandı": "jamming", "tıkanmış": "jamming", "tıkanıklığı": "jamming",
+    "interrupted": "jamming", "kesintiye": "jamming",
+    "çıkmıyor": "noextrusion", "gelmiyor": "noextrusion",
 }
 
 
 def _tokens(value: str) -> set[str]:
     value = unicodedata.normalize("NFKC", value).casefold().replace("\u0307", "")
     value = re.sub(
-        r"\b(?:no extrusion|filament(?:s)? (?:\u00e7\u0131km\u0131yor|\u00e7\u0131karm\u0131yor|gelmiyor|not coming out))\b",
+        r"\b(?:no extrusion|no filament(?:s)? comes out|filament(?:s)? (?:dışarı çıkmıyor|çıkmıyor|çıkarmıyor|gelmiyor|not coming out)|dışarı çıkmıyor)\b",
         "noextrusion filament extrusion",
         value,
     )
-    value = re.sub(r"\b(?:first layer|build surface|bed adhesion|not stick\w*)\b", "adhesion leveling", value)
+    value = re.sub(
+        r"\b(?:first layer|build surface|baskı yüzeyi|bed adhesion|not stick\w*)\b",
+        "adhesion leveling",
+        value,
+    )
+    value = re.sub(r"\bunder-?extrusion\b", "insufficient extrusion", value)
     words = (_TERMS.get(w, w) for w in re.findall(r"[a-z0-9\u011f\u00fc\u015f\u00f6\u00e7\u0131]+", value))
     return {w for w in words if len(w) > 2 and w not in _STOP and not w.isdigit()}
 
 
 def _score(query, source):
+    source_cf = source.casefold()
+    if (
+        "instructions for use" in source_cf
+        and "do not use this printer" in source_cf
+        and not (query & {"instructions", "safety", "precaution"})
+    ):
+        return 0
     terms = _tokens(source)
     common = query & terms
     if not common:
         return 0
-    strong = common & {"warping", "draping", "noextrusion", "leveling", "jamming", "adhesion", "extrusion", "nozzle"}
+    strong = common & {
+        "warping", "draping", "noextrusion", "leveling", "jamming",
+        "adhesion", "extrusion", "insufficient", "gaps", "hotbed",
+        "card", "belts", "temperature",
+    }
     if len(common) * 3 < len(query) and not strong:
         return 0
-    symptom = source.casefold().partition("possible causes:")[0]
-    return len(common) * 2 + len(query & _tokens(symptom)) + 3 * int("noextrusion" in common) + 2 * int(bool(strong))
+    symptom = source_cf.partition("possible causes:")[0]
+    symptom_hits = len(query & _tokens(symptom))
+    is_troubleshooting_row = (
+        "description of the problem:" in source_cf and "possible causes:" in source_cf
+    )
+    return (
+        len(common) * 2
+        + symptom_hits
+        + 3 * int(symptom_hits > 0)
+        + 4 * int(is_troubleshooting_row)
+        + 3 * int("noextrusion" in common)
+        + 2 * int(bool(strong))
+    )
 
 
 def _context(evidence):
@@ -215,6 +263,12 @@ def _verified_answer(result, sent):
             return source, item
         if " ".join(cleaned.split()) == " ".join(source.split()):
             return source, item
+    if cleaned.upper() != "NONE":
+        lowered = raw_answer.lower()
+        matches = [item for item in sent if str(item["source_id"]).strip().lower() in lowered]
+        if len(matches) == 1:
+            chosen = matches[0]
+            return chosen["excerpt"], chosen
     return None
 
 
