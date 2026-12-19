@@ -272,8 +272,10 @@
   "Audit": {
     "title": "QA ve Güvenlik Denetimi",
     "intro": "Kapsam sınırları, elektrik güvenliği eskalasyonu, prompt-injection savunması, PII redaksiyonu, RAG filtreleme ve güvenlik politikasını kapsayan 12 deterministik, Zero-PII sunucu kontrolünü canlı çalıştırın.",
-    "runButton": "Kontrolleri yeniden çalıştır",
+    "runButton": "Canlı kontrolleri çalıştır",
     "running": "Kontroller çalışıyor…",
+    "idleNotice": "Canlı API üzerinde 12 gerçek zamanlı güvenlik, guardrail ve kısıtlama doğrulamasını çalıştırmak için 'Canlı kontrolleri çalıştır' butonuna tıklayın.",
+    "runMeta": "Çalıştırıldı: {time} · {ms} ms",
     "summaryPass": "{passed} / {total} kontrol geçti",
     "zeroPii": "Zero-PII bildirimi: guardrail sayaçları yalnızca olay sayılarını tutar; kullanıcı mesajları veya kişisel veriler kaydedilmez.",
     "colId": "ID",

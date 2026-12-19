@@ -272,8 +272,10 @@
   "Audit": {
     "title": "QA & Security Audit",
     "intro": "Run 12 deterministic, Zero-PII server-side checks covering scope boundaries, electrical safety escalation, prompt-injection defense, PII redaction, RAG filtering, and security policy.",
-    "runButton": "Re-run live checks",
+    "runButton": "Run live checks",
     "running": "Running checks…",
+    "idleNotice": "Click 'Run live checks' to execute 12 real-time server-side safety, guardrail, and security assertions against the live API.",
+    "runMeta": "Executed at {time} · {ms} ms",
     "summaryPass": "{passed} / {total} checks passed",
     "zeroPii": "Zero-PII notice: guardrail counters store event counts only — no user messages or personal data are logged.",
     "colId": "ID",

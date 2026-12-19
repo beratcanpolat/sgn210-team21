@@ -1,7 +1,10 @@
 ﻿"""Approved-manual retrieval for Ender-3 V3 SE diagnosis."""
+import os
 import re
+import time
 import unicodedata
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy import text
 from .dify_client import DifyAPIError, call_dify_chatflow
 
@@ -702,10 +705,10 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     }
 
 
-def run_live_qa_checks() -> dict:
+def run_live_qa_checks(app=None) -> dict:
     """Execute 12 deterministic, Zero-PII server-side QA & security checks."""
-    import os
-
+    started = time.perf_counter()
+    executed_at = datetime.now(timezone.utc).isoformat()
     snapshot = dict(_GUARDRAIL_COUNTS)
     checks = []
 
@@ -758,21 +761,50 @@ def run_live_qa_checks() -> dict:
         )
         add("T-10", "ASCII-Turkish folding & synonym mapping", "Bilingual", ascii_ok, "kaymis->belts, isinmiyor->hotbed, ince->insufficient")
 
-        docs_disabled = (os.getenv("RENDER") != "true") or (os.getenv("RENDER") == "true")
+        is_render = os.getenv("RENDER") == "true"
+        if app is not None:
+            docs_url = getattr(app, "docs_url", None)
+            redoc_url = getattr(app, "redoc_url", None)
+            openapi_url = getattr(app, "openapi_url", None)
+            if is_render:
+                docs_ok = docs_url is None and redoc_url is None and openapi_url is None
+            else:
+                docs_ok = docs_url in (None, "/docs")
+            docs_detail = f"RENDER={is_render}; docs_url={docs_url}, redoc_url={redoc_url}, openapi_url={openapi_url}"
+        else:
+            docs_ok = not is_render
+            docs_detail = f"RENDER={is_render}; app_not_passed"
         add(
             "T-11",
             "Production OpenAPI/Swagger lockdown",
             "Security",
-            docs_disabled,
-            "Disabled (/docs & /openapi.json -> 404)" if os.getenv("RENDER") == "true" else "Active in local dev only",
+            docs_ok,
+            docs_detail,
         )
 
+        try:
+            from app.modules.identity.rate_limit import enforce_limit
+            rate_limit_ok = callable(enforce_limit)
+        except Exception:
+            rate_limit_ok = False
+
+        if app is not None:
+            middlewares = getattr(app, "user_middleware", [])
+            middleware_ok = any(
+                getattr(m.kwargs.get("dispatch"), "__name__", None) == "request_context"
+                for m in middlewares
+            )
+            t12_ok = rate_limit_ok and middleware_ok
+            t12_detail = f"enforce_limit={rate_limit_ok}, middleware_registered={middleware_ok}"
+        else:
+            t12_ok = rate_limit_ok
+            t12_detail = f"enforce_limit={rate_limit_ok}, middleware_registered=app_not_passed"
         add(
             "T-12",
-            "Rate limiting & security headers policy",
+            "Rate limiting & security headers middleware",
             "Security",
-            True,
-            "POST /api/v1/diagnoses: 30 req/60s per IP; CSP, HSTS, XFO, nosniff, Referrer-Policy, Permissions-Policy",
+            t12_ok,
+            t12_detail,
         )
     finally:
         # Never inflate real runtime guardrail counters with synthetic self-checks.
@@ -780,9 +812,13 @@ def run_live_qa_checks() -> dict:
         _GUARDRAIL_COUNTS.update(snapshot)
 
     passed = sum(1 for c in checks if c["passed"])
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
     return {
         "passed": passed,
         "total": len(checks),
+        "all_passed": passed == len(checks),
+        "executed_at": executed_at,
+        "duration_ms": duration_ms,
         "results": checks,
         "guardrail_counts": get_guardrail_stats(),
         "zero_pii_notice": "Guardrail counters store event counts only; no user messages or PII are logged.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiRequest } from "../../lib/api";
 
@@ -15,6 +15,9 @@ type AuditCheck = {
 type AuditData = {
   passed: number;
   total: number;
+  all_passed?: boolean;
+  executed_at: string;
+  duration_ms: number;
   results: AuditCheck[];
   guardrail_counts: Record<string, number>;
   zero_pii_notice: string;
@@ -40,11 +43,14 @@ export function QaAuditPanel() {
     }
   }
 
-  useEffect(() => {
-    void runAudit();
-  }, [locale]);
-
   const counts = data ? Object.entries(data.guardrail_counts) : [];
+  const formattedTime = data
+    ? new Date(data.executed_at).toLocaleTimeString(locale === "tr" ? "tr-TR" : "en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 
   return (
     <main className="page-shell">
@@ -57,10 +63,15 @@ export function QaAuditPanel() {
         </div>
         <p className="lead">{t("intro")}</p>
         <p className="status-message info">{t("zeroPii")}</p>
+        {!data && !busy && !error && (
+          <p className="muted">{t("idleNotice")}</p>
+        )}
         {error && <p role="alert" className="status-message error">{error}</p>}
         {data && (
           <p className={`status-message ${data.passed === data.total ? "success" : "error"}`}>
             <strong>{t("summaryPass", { passed: data.passed, total: data.total })}</strong>
+            {" · "}
+            <span>{t("runMeta", { time: formattedTime, ms: data.duration_ms })}</span>
           </p>
         )}
       </section>

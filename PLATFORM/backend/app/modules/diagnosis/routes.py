@@ -64,8 +64,8 @@ def clear_diagnoses(request: Request, db: DbSession = Depends(get_db), auth: Aut
 
 
 @router.get("/audit")
-def diagnosis_qa_audit():
-    return {"data": run_live_qa_checks()}
+def diagnosis_qa_audit(request: Request):
+    return {"data": run_live_qa_checks(app=request.app)}
 
 
 

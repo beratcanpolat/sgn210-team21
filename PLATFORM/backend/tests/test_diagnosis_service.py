@@ -591,5 +591,35 @@ def test_live_qa_checks_all_pass():
     report = diagnosis_service.run_live_qa_checks()
     assert report["total"] == 12
     assert report["passed"] == 12
+    assert report["all_passed"] is True
+    assert isinstance(report["executed_at"], str) and len(report["executed_at"]) > 0
+    assert isinstance(report["duration_ms"], (int, float)) and report["duration_ms"] >= 0
     assert "guardrail_counts" in report
     assert report["zero_pii_notice"]
+
+
+def test_live_qa_checks_runtime_t11_and_t12(monkeypatch):
+    from fastapi import FastAPI
+
+    monkeypatch.setenv("RENDER", "true")
+    insecure_app = FastAPI(docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json")
+    bad_report = diagnosis_service.run_live_qa_checks(app=insecure_app)
+    bad_by_id = {c["id"]: c for c in bad_report["results"]}
+    assert bad_by_id["T-11"]["passed"] is False
+    assert "docs_url=/docs" in bad_by_id["T-11"]["detail"]
+    assert bad_by_id["T-12"]["passed"] is False
+    assert "middleware_registered=False" in bad_by_id["T-12"]["detail"]
+
+    secure_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @secure_app.middleware("http")
+    async def request_context(request, call_next):
+        return await call_next(request)
+
+    good_report = diagnosis_service.run_live_qa_checks(app=secure_app)
+    good_by_id = {c["id"]: c for c in good_report["results"]}
+    assert good_by_id["T-11"]["passed"] is True
+    assert "RENDER=True; docs_url=None, redoc_url=None, openapi_url=None" in good_by_id["T-11"]["detail"]
+    assert good_by_id["T-12"]["passed"] is True
+    assert "enforce_limit=True, middleware_registered=True" in good_by_id["T-12"]["detail"]
+    assert good_report["all_passed"] is True
