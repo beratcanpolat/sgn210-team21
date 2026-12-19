@@ -27,6 +27,7 @@ export function DiagnosisPanel() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [isDemo, setIsDemo] = useState(false);
 
   const scenarios = [
@@ -63,6 +64,7 @@ export function DiagnosisPanel() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const data = await apiRequest<Diagnosis>("/diagnoses", locale, {
         method: "POST",
@@ -71,6 +73,22 @@ export function DiagnosisPanel() {
       setLatest(data);
       setFault("");
       await load();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : common("errorFallback"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearHistory() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest<{ deleted_count: number }>("/diagnoses", locale, { method: "DELETE" });
+      setItems([]);
+      setLatest(null);
+      setNotice(t("historyCleared"));
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : common("errorFallback"));
     } finally {
@@ -153,7 +171,16 @@ export function DiagnosisPanel() {
     {error && <p role="alert" className="status-message error">{error}</p>}
     {latest && <section><h2>{t("result")}</h2>{result(latest)}</section>}
     <section>
-      <h2>{t("history")}</h2>
+      <div className="inline">
+        <h2>{t("history")}</h2>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || (items.length === 0 && !latest)}
+          onClick={clearHistory}
+        >{t("clearHistory")}</button>
+      </div>
+      {notice && <p role="status" className="status-message success">{notice}</p>}
       {loading ? <p role="status">{common("loading")}</p> : items.length === 0 ? <p>{t("empty")}</p> : items.map(result)}
     </section>
   </main>;

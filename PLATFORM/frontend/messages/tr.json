@@ -260,6 +260,8 @@
     "diagnosisResult": "Teşhis sonucu",
     "syntheticResult": "Yayın doğrulaması olmayan demo sonucu",
     "printedPage": "Basılı sayfa",
-    "scenarioNotice": "Açıklama alanını doldurmak için yaygın bir yazıcı sorunu seçin. Göndermeden önce metni kontrol edip düzenleyebilirsiniz."
+    "scenarioNotice": "Açıklama alanını doldurmak için yaygın bir yazıcı sorunu seçin. Göndermeden önce metni kontrol edip düzenleyebilirsiniz.",
+    "clearHistory": "Geçmişi sil",
+    "historyCleared": "Teşhis geçmişi temizlendi."
   }
 }

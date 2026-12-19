@@ -335,3 +335,33 @@ def test_first_layer_adhesion_prefers_page19_over_leveling_and_toc(monkeypatch):
         "Sources",
     ):
         assert heading in result["answer"]
+
+
+def test_turkish_stringing_shifting_leveling_match_expected_pages(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    stringing_chunk = approved_chunk(
+        "No.: 4\nDescription of the problem: Wire drawing or draping\n"
+        "Possible causes: 1) Too little drawback distance"
+    )
+    stringing_chunk["physical_page"] = 23
+    belts_chunk = approved_chunk(
+        "No.: 8\nDescription of the problem: What can I do about loose X-axis and Y-axis belts?\n"
+        "Possible causes: Tighten the X-axis and Y-axis adjustment screws."
+    )
+    belts_chunk["physical_page"] = 23
+    leveling_chunk = approved_chunk(
+        "4.1 Leveling Select Leveling with the knob and wait for the completion of the auto leveling operation."
+    )
+    leveling_chunk["physical_page"] = 14
+    chunks = [stringing_chunk, belts_chunk, leveling_chunk]
+
+    cases = [
+        ("Sentetik gösterim senaryosu: baskının ayrı bölümleri arasında ince iplikler oluşuyor.", 23, "Wire drawing"),
+        ("Sentetik gösterim senaryosu: üst baskı katmanları alt katmanlara göre kaymış görünüyor.", 23, "loose X-axis"),
+        ("Sentetik gösterim senaryosu: nozzle ile tabla arasındaki mesafe yüzey boyunca eşit görünmüyor.", 14, "auto leveling"),
+    ]
+    for query, expected_page, expected_phrase in cases:
+        res = diagnose_fault(FakeDB(chunks), query, "ender-3-v3-se", locale="tr")
+        assert res["status"] == "answered", f"Failed for: {query}"
+        assert res["evidence"][0]["physical_page"] == expected_page, f"Wrong page for: {query}"
+        assert expected_phrase in res["answer"], f"Wrong chunk for: {query}"

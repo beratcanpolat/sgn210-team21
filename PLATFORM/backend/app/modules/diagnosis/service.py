@@ -144,7 +144,9 @@ def _abstain(reason: str, answer: str) -> dict:
 
 _STOP = set("the and are does how why can for when not with that this printer problem problems "
             "issue ender creality cause causes possible description what using yazıcı yazıcım neden "
-            "sorun sorunları nasıl benim için bir oluyor yapıyor var".split())
+            "sorun sorunları nasıl benim için bir oluyor yapıyor var "
+            "sentetik gösterim senaryosu baskı baskının sırasında arasında görünüyor görünmüyor "
+            "oluşuyor ancak takılı ayrı bölümleri bitmiş boyunca".split())
 _TERMS = {
     "filaments": "filament",
     "ekstrüzyon": "extrusion", "extrude": "extrusion", "extruding": "extrusion",
@@ -152,12 +154,15 @@ _TERMS = {
     "yetersiz": "insufficient", "az": "insufficient", "insuficient": "insufficient",
     "thinner": "insufficient", "thin": "insufficient", "ince": "insufficient",
     "ilk": "first", "katman": "layer", "katmanda": "layer", "katmanın": "layer",
+    "katmanlar": "layer", "katmanları": "layer", "katmanlara": "layer",
     "tabla": "bed", "tablaya": "bed", "yatak": "bed", "yüzeye": "adhesion",
+    "yüzey": "adhesion", "yüzeyine": "adhesion",
     "yapışmıyor": "adhesion", "yapışmaz": "adhesion",
     "tutunmuyor": "adhesion", "tutunmaz": "adhesion",
     "stick": "adhesion", "sticks": "adhesion", "sticking": "adhesion", "stuck": "adhesion",
     "adhere": "adhesion", "adheres": "adhesion", "adhesion": "adhesion",
     "levelling": "leveling", "leveling": "leveling", "seviyeleme": "leveling",
+    "mesafe": "leveling", "seviye": "leveling", "hizalama": "leveling", "hizalı": "leveling",
     "kalibrasyon": "leveling", "uneven": "leveling", "düzensiz": "leveling", "eşit": "leveling",
     "çarpılma": "warping", "kalkıyor": "warping", "kıvrılıyor": "warping",
     "warp": "warping", "warps": "warping", "warped": "warping", "warping": "warping",
@@ -177,7 +182,8 @@ _TERMS = {
     "thermistor": "temperature", "termistör": "temperature",
     "nozul": "nozzle", "nozzle": "nozzle",
     "string": "draping", "strings": "draping", "stringing": "draping",
-    "iplik": "draping", "ipliklenme": "draping", "saçak": "draping", "saçaklanma": "draping",
+    "iplik": "draping", "iplikler": "draping", "iplikleri": "draping", "ipliklenme": "draping",
+    "saçak": "draping", "saçaklar": "draping", "saçaklanma": "draping",
     "draping": "draping",
     "clog": "jamming", "clogged": "jamming", "jam": "jamming", "jammed": "jamming",
     "jamming": "jamming", "tıkandı": "jamming", "tıkanmış": "jamming", "tıkanıklığı": "jamming",
@@ -465,10 +471,13 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     try:
         dify_result = call_dify_chatflow(
             query=(safe_query + "\n\nIMPORTANT: Select the single best matching excerpt from approved_context "
-                   "(matching synonyms such as first layer not sticking/build surface -> adhere to the platform, "
-                   "clogged/jamming, stringing/draping, under-extrusion/insufficient extrusion, "
-                   "leveling/nozzle-to-bed gap). Reply with ONLY ONE exact Source ID UUID (never two) and no other text, "
-                   "or NONE if no excerpt applies."),
+                   "(matching EN/TR synonyms: first layer/ilk katman/tutunmuyor -> adhere to the platform; "
+                   "clogged/tıkanmış/jamming -> No extrusion / Filament jamming; "
+                   "stringing/iplikler/draping -> Wire drawing or draping; "
+                   "layer shifting/katman kayması/kaymış -> loose X-axis and Y-axis belts; "
+                   "under-extrusion/yetersiz/ince -> Insufficient extrusion; "
+                   "bed leveling/tabla mesafe eşit değil -> 4.1 Leveling). "
+                   "Reply with ONLY ONE exact Source ID UUID (never two) and no other text, or NONE if no excerpt applies."),
             user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
         )

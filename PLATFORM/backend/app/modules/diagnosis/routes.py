@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.db import get_db
@@ -45,6 +45,15 @@ def list_diagnoses(request: Request, db: DbSession = Depends(get_db), auth: Auth
         return {"data": {"items": []}}
     rows = db.scalars(select(DiagnosisRecord).where(DiagnosisRecord.user_id == auth.user.id).order_by(DiagnosisRecord.created_at.desc()).limit(50)).all()
     return {"data": {"items": [{"id": str(row.id), "fault_description": row.fault_description, "status": row.status, "answer": row.answer, "evidence": row.evidence, "escalation_reason": row.escalation_reason, "created_at": row.created_at.isoformat()} for row in rows]}}
+
+
+@router.delete("")
+def clear_diagnoses(request: Request, db: DbSession = Depends(get_db), auth: AuthContext = Depends(require_csrf)):
+    if "teacher" in auth.roles:
+        return {"data": {"deleted_count": 0}}
+    res = db.execute(delete(DiagnosisRecord).where(DiagnosisRecord.user_id == auth.user.id))
+    db.commit()
+    return {"data": {"deleted_count": int(res.rowcount or 0)}}
 
 
 

@@ -260,6 +260,8 @@
     "diagnosisResult": "Diagnosis result",
     "syntheticResult": "Demo result without a verified release",
     "printedPage": "Printed page",
-    "scenarioNotice": "Select a common printer problem to fill the description field, then review and edit it before submitting."
+    "scenarioNotice": "Select a common printer problem to fill the description field, then review and edit it before submitting.",
+    "clearHistory": "Clear history",
+    "historyCleared": "Diagnosis history cleared."
   }
 }
