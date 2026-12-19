@@ -127,15 +127,23 @@ export function DiagnosisPanel() {
       {item.status === "needs_human_review" && <p className="status-message info">{t("noReviewerQueue")}</p>}
       {renderAnswer(item.answer)}
       <p className="small">{item.fault_description}</p>
-      {item.evidence.map((evidence) => <section className="session-row" key={evidence.source_id}>
-        <strong>{evidence.label}</strong>
-        <p>{evidence.title} · {t("page")} {evidence.physical_page}
-          {evidence.printed_page && <> · {t("printedPage")} {evidence.printed_page}</>}
-          {evidence.source_locator?.includes(";table:") && <> · {evidence.source_locator}</>}
-        </p>
-        {evidence.excerpt !== item.answer && <blockquote>{evidence.excerpt}</blockquote>}
-        <small>{t("sourceId")}: {evidence.source_id}</small>
-      </section>)}
+      {item.evidence.map((evidence) => {
+        const tableMatch = evidence.source_locator?.match(/;table:(\d+);row:(\d+)/);
+        return <section className="session-row" key={evidence.source_id}>
+          <strong>{evidence.label === "Approved manufacturer knowledge" ? t("approvedKnowledge") : evidence.label}</strong>
+          <p>{evidence.title} · {t("page")} {evidence.physical_page}
+            {evidence.printed_page && <> · {t("printedPage")} {evidence.printed_page}</>}
+            {tableMatch && <> · {t("tableLabel")} {tableMatch[1]} · {t("rowLabel")} {tableMatch[2]}</>}
+          </p>
+          {evidence.excerpt !== item.answer && (
+            <details className="quote-toggle">
+              <summary>{t("originalQuote")}</summary>
+              <blockquote>{evidence.excerpt}</blockquote>
+            </details>
+          )}
+          <small>{t("sourceId")}: {evidence.source_id}</small>
+        </section>;
+      })}
     </article>;
   }
 

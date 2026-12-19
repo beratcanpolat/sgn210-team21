@@ -262,6 +262,10 @@
     "printedPage": "Printed page",
     "scenarioNotice": "Select a common printer problem to fill the description field, then review and edit it before submitting.",
     "clearHistory": "Clear history",
-    "historyCleared": "Diagnosis history cleared."
+    "historyCleared": "Diagnosis history cleared.",
+    "approvedKnowledge": "Approved manufacturer knowledge",
+    "originalQuote": "Show original manual quote",
+    "tableLabel": "Table",
+    "rowLabel": "Row"
   }
 }

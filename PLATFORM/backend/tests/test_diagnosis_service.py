@@ -298,13 +298,14 @@ def test_turkish_locale_returns_turkish_structured_headings(monkeypatch):
     assert result["status"] == "answered"
     for heading in (
         "Sorun Özeti",
-        "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)",
+        "Olası Nedenler",
         "Önerilen Kontroller",
         "Önerilen Çözümler",
         "Güvenlik Uyarısı",
         "Kaynaklar",
     ):
         assert heading in result["answer"]
+    assert "Türkçe çeviri" not in result["answer"]
     assert "Fiziksel sayfa 23" in result["answer"]
 
 
@@ -419,7 +420,8 @@ def test_turkish_locale_uses_llm_translation_when_valid(monkeypatch):
     )
     assert calls["n"] == 2
     assert result["status"] == "answered"
-    assert "Türkçe çeviri" in result["answer"]
+    assert "Olası Nedenler" in result["answer"]
+    assert "Türkçe çeviri" not in result["answer"]
     assert "Filament yerine tam olarak yüklenmemiş" in result["answer"]
     assert "Filament sıkışması" in result["answer"]
     assert result["evidence"][0]["excerpt"] == row1["source_text"]

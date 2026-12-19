@@ -262,6 +262,10 @@
     "printedPage": "Basılı sayfa",
     "scenarioNotice": "Açıklama alanını doldurmak için yaygın bir yazıcı sorunu seçin. Göndermeden önce metni kontrol edip düzenleyebilirsiniz.",
     "clearHistory": "Geçmişi sil",
-    "historyCleared": "Teşhis geçmişi temizlendi."
+    "historyCleared": "Teşhis geçmişi temizlendi.",
+    "approvedKnowledge": "Onaylı üretici kılavuzu",
+    "originalQuote": "Orijinal kılavuz alıntısını göster (EN)",
+    "tableLabel": "Tablo",
+    "rowLabel": "Satır"
   }
 }

@@ -320,6 +320,7 @@ def _split_manual_items(raw_excerpt: str) -> tuple[str, list[str]]:
         joined,
         flags=re.IGNORECASE,
     ).strip()
+    joined = re.sub(r"(?:\s+\d{1,3}){3,}$", "", joined).strip()
     # Split numbered items like "1. ... 2. ..." or sentences cleanly.
     numbered = [p.strip(" ;") for p in re.split(r"(?:^|\s)\d+[.)]\s+", joined) if p.strip(" ;")]
     if len(numbered) >= 2:
@@ -414,14 +415,9 @@ def _format_structured_answer(
         summary_line = summary_text or desc or "Reported printer issue"
 
     if is_tr:
-        causes_heading = (
-            "Olası Nedenler (kılavuzdan Türkçe çeviri — orijinal alıntı aşağıdadır)"
-            if has_tr_translation
-            else "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)"
-        )
         headings = (
             "Sorun Özeti",
-            causes_heading,
+            "Olası Nedenler",
             "Önerilen Kontroller",
             "Önerilen Çözümler",
             "Güvenlik Uyarısı",
