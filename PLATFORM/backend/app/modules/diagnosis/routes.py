@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.db import get_db
 from app.models import DiagnosisRecord
 from app.modules.identity.dependencies import AuthContext, require_csrf, get_auth_context
+from app.modules.identity.rate_limit import enforce_limit
 from .service import diagnose_fault
 
 router = APIRouter(prefix="/api/v1/diagnoses", tags=["diagnosis"])
@@ -19,6 +20,12 @@ def submit_diagnosis(body: dict, request: Request, db: DbSession = Depends(get_d
     if not isinstance(fault, str) or not fault.strip() or len(fault) > 4000:
         from app.modules.identity.errors import APIError
         raise APIError("request_invalid", 422)
+
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    enforce_limit(db, action="diagnosis:ip", key=client_ip, maximum=30, window_seconds=60)
 
     dify_user_id = (
         f"teacher-demo-{uuid.uuid4()}"

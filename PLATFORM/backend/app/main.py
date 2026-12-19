@@ -68,7 +68,7 @@ def locale_for(request: Request) -> str:
 
 MESSAGES = {
     "en": {"live": "Service is running", "ready": "Service is ready"},
-    "tr": {"live": "Servis Ã§alÄ±ÅŸÄ±yor", "ready": "Servis hazÄ±r"},
+    "tr": {"live": "Servis çalışıyor", "ready": "Servis hazır"},
 }
 
 
@@ -99,7 +99,14 @@ async def lifespan(_: FastAPI):
         engine.dispose()
 
 
-app = FastAPI(title="3D Printer Intelligence Platform API", lifespan=lifespan)
+_expose_docs = os.getenv("RENDER") != "true"
+app = FastAPI(
+    title="3D Printer Intelligence Platform API",
+    lifespan=lifespan,
+    docs_url="/docs" if _expose_docs else None,
+    redoc_url="/redoc" if _expose_docs else None,
+    openapi_url="/openapi.json" if _expose_docs else None,
+)
 
 if SERVICE == "user-api":
     from app.modules.identity.routes import router as identity_router
@@ -117,6 +124,10 @@ async def request_context(request: Request, call_next):
     response.headers["X-Request-ID"] = request.state.request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if os.getenv("RENDER") == "true":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
