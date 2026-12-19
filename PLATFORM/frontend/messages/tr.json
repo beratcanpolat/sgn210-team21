@@ -22,6 +22,7 @@
   "Nav": {
     "product": "3D Printer Intelligence Platform",
     "diagnosis": "Teşhis",
+    "admin": "Admin",
     "audit": "QA ve Güvenlik",
     "mailpit": "Yerel e-posta gelen kutusunu aç"
   },
