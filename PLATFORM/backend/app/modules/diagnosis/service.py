@@ -24,6 +24,11 @@ SAFETY_TERMS = (
     "yanık kokusu", "yanık", "kısa devre"
 )
 
+EXCERPT_HAZARD_TERMS = (
+    "smoke", "fire", "electric shock", "burning smell",
+    "duman", "yangın", "elektrik çarp",
+)
+
 RETRIEVAL_SQL = text("""
 WITH latest_approvals AS (
     SELECT DISTINCT ON (document_version_id, approval_type)
@@ -147,65 +152,74 @@ _STOP = set("the and are does how why can for when not with that this printer pr
             "sorun sorunları nasıl benim için bir oluyor yapıyor var "
             "sentetik gösterim senaryosu baskı baskının sırasında arasında görünüyor görünmüyor "
             "oluşuyor ancak takılı ayrı bölümleri bitmiş boyunca".split())
+_TR_ASCII = str.maketrans("çğıöşü", "cgiosu")
+
 _TERMS = {
     "filaments": "filament",
-    "ekstrüzyon": "extrusion", "extrude": "extrusion", "extruding": "extrusion",
+    "ekstrüzyon": "extrusion", "ekstruzyon": "extrusion", "extrude": "extrusion", "extruding": "extrusion",
     "under-extrusion": "insufficient", "underextrusion": "insufficient",
     "yetersiz": "insufficient", "az": "insufficient", "insuficient": "insufficient",
-    "thinner": "insufficient", "thin": "insufficient", "ince": "insufficient",
+    "thinner": "insufficient", "thin": "insufficient", "ince": "insufficient", "cizgiler": "insufficient",
     "ilk": "first", "katman": "layer", "katmanda": "layer", "katmanın": "layer",
     "katmanlar": "layer", "katmanları": "layer", "katmanlara": "layer",
     "tabla": "bed", "tablaya": "bed", "yatak": "bed", "yüzeye": "adhesion",
     "yüzey": "adhesion", "yüzeyi": "adhesion", "yüzeyine": "adhesion",
-    "yapışmıyor": "adhesion", "yapışmaz": "adhesion",
+    "yuzey": "adhesion", "yuzeyi": "adhesion", "yuzeyine": "adhesion", "yuzeyde": "adhesion",
+    "yapışmıyor": "adhesion", "yapışmaz": "adhesion", "yapismiyor": "adhesion", "yapismaz": "adhesion",
     "tutunmuyor": "adhesion", "tutunmaz": "adhesion",
     "stick": "adhesion", "sticks": "adhesion", "sticking": "adhesion", "stuck": "adhesion",
     "adhere": "adhesion", "adheres": "adhesion", "adhesion": "adhesion",
     "levelling": "leveling", "leveling": "leveling", "seviyeleme": "leveling",
-    "mesafe": "leveling", "seviye": "leveling", "hizalama": "leveling", "hizalı": "leveling",
-    "kalibrasyon": "leveling", "uneven": "leveling", "düzensiz": "leveling", "eşit": "leveling",
+    "mesafe": "leveling", "seviye": "leveling", "hizalama": "leveling", "hizalı": "leveling", "hizali": "leveling",
+    "kalibrasyon": "leveling", "uneven": "leveling", "düzensiz": "leveling", "duzensiz": "leveling",
+    "eşit": "leveling", "esit": "leveling",
     "çarpılma": "warping", "kalkıyor": "warping", "kıvrılıyor": "warping",
+    "carpilma": "warping", "carpiliyor": "warping", "kalkiyor": "warping", "kivriliyor": "warping", "koseler": "warping",
     "warp": "warping", "warps": "warping", "warped": "warping", "warping": "warping",
-    "üst": "top", "üstünde": "top",
-    "boşluklar": "gaps", "boşluk": "gaps", "gap": "leveling", "gaps": "gaps",
+    "üst": "top", "üstünde": "top", "ust": "top", "ustunde": "top",
+    "boşluklar": "gaps", "boşluk": "gaps", "bosluklar": "gaps", "bosluk": "gaps",
+    "gap": "leveling", "gaps": "gaps",
     "delik": "gaps", "delikler": "gaps", "hole": "gaps", "holes": "gaps",
     "hotbed": "hotbed", "ısınmıyor": "hotbed", "ısıtmıyor": "hotbed",
+    "isinmiyor": "hotbed", "isitmiyor": "hotbed",
     "heat": "hotbed", "heating": "hotbed",
-    "hafıza": "memory", "bellek": "memory", "memory": "memory",
+    "hafıza": "memory", "hafiza": "memory", "bellek": "memory", "memory": "memory",
     "motherboard": "mainboard", "mainboard": "mainboard", "anakart": "mainboard",
-    "kart": "card", "kartı": "card", "kartını": "card", "card": "card",
-    "kayış": "belts", "kayışlar": "belts", "belt": "belts", "belts": "belts",
-    "shift": "belts", "shifting": "belts", "offset": "belts",
-    "kayma": "belts", "kayması": "belts", "kaymış": "belts", "kayıyor": "belts",
-    "gevşek": "loose", "loose": "loose",
-    "sıcaklık": "temperature", "temperatures": "temperature", "temperature": "temperature",
-    "thermistor": "temperature", "termistör": "temperature",
+    "kart": "card", "kartı": "card", "kartını": "card", "karti": "card", "kartini": "card", "card": "card",
+    "kayış": "belts", "kayışlar": "belts", "kayis": "belts", "kayislar": "belts", "belt": "belts", "belts": "belts",
+    "shift": "belts", "shifting": "belts", "shifted": "belts", "offset": "belts",
+    "kayma": "belts", "kayması": "belts", "kaymasi": "belts", "kaymış": "belts", "kaymis": "belts", "kayıyor": "belts", "kayiyor": "belts",
+    "gevşek": "loose", "gevsek": "loose", "loose": "loose",
+    "sıcaklık": "temperature", "sicaklik": "temperature", "sicakligi": "temperature", "sicaklikta": "temperature",
+    "temperatures": "temperature", "temperature": "temperature",
+    "thermistor": "temperature", "termistör": "temperature", "termistor": "temperature",
     "nozul": "nozzle", "nozzle": "nozzle",
     "string": "draping", "strings": "draping", "stringing": "draping",
     "iplik": "draping", "iplikler": "draping", "iplikleri": "draping", "ipliklenme": "draping",
-    "saçak": "draping", "saçaklar": "draping", "saçaklanma": "draping",
+    "saçak": "draping", "saçaklar": "draping", "saçaklanma": "draping", "sacak": "draping", "sacaklanma": "draping",
     "draping": "draping",
     "clog": "jamming", "clogged": "jamming", "jam": "jamming", "jammed": "jamming",
-    "jamming": "jamming", "tıkandı": "jamming", "tıkanmış": "jamming", "tıkanıklığı": "jamming",
+    "jamming": "jamming", "tıkandı": "jamming", "tikandi": "jamming", "tıkanmış": "jamming", "tikanmis": "jamming",
+    "tıkanıklığı": "jamming", "tikanikligi": "jamming",
     "interrupted": "jamming", "kesintiye": "jamming",
-    "çıkmıyor": "noextrusion", "gelmiyor": "noextrusion",
+    "çıkmıyor": "noextrusion", "cikmiyor": "noextrusion", "gelmiyor": "noextrusion",
 }
 
 
 def _tokens(value: str) -> set[str]:
-    value = unicodedata.normalize("NFKC", value).casefold().replace("\u0307", "")
+    value = unicodedata.normalize("NFKC", value).casefold().replace("\u0307", "").translate(_TR_ASCII)
     value = re.sub(
-        r"\b(?:no extrusion|no filament(?:s)? comes out|filament(?:s)? (?:dışarı çıkmıyor|çıkmıyor|çıkarmıyor|gelmiyor|not coming out)|dışarı çıkmıyor)\b",
+        r"\b(?:no extrusion|no filament(?:s)? (?:comes?|coming) out|filament(?:s)? (?:disari cikmiyor|cikmiyor|cikarmiyor|gelmiyor|not coming out)|disari cikmiyor)\b",
         "noextrusion filament extrusion",
         value,
     )
     value = re.sub(
-        r"\b(?:first layer|build surface|baskı yüzeyi|bed adhesion|not stick\w*)\b",
+        r"\b(?:first layer|build surface|baski yuzeyi|bed adhesion|not stick\w*|wont stick|won't stick)\b",
         "adhesion",
         value,
     )
     value = re.sub(r"\bunder-?extrusion\b", "insufficient extrusion", value)
-    words = (_TERMS.get(w, w) for w in re.findall(r"[a-z0-9\u011f\u00fc\u015f\u00f6\u00e7\u0131]+", value))
+    words = (_TERMS.get(w, w) for w in re.findall(r"[a-z0-9]+", value))
     return {w for w in words if len(w) > 2 and w not in _STOP and not w.isdigit()}
 
 
@@ -269,18 +283,32 @@ def _context(evidence):
         page = item["physical_page"]
         if not isinstance(page, int) or page < 1 or not item["excerpt"].strip():
             continue
-        part = (f"Source ID: {item['source_id']}\nPage: {page}\n"
-                f"Approved excerpt:\n{item['excerpt']}")
+        idx = len(sent) + 1
+        part = (
+            f"Source ID: {item['source_id']}\n"
+            f"Excerpt: [{idx}]\n"
+            f"Page: {page}\n"
+            f"Approved excerpt:\n{item['excerpt']}"
+        )
         if len("\n\n---\n\n".join([*parts, part])) <= 18000:
             parts.append(part)
             sent.append(item)
     return "\n\n---\n\n".join(parts), sent
 
 
+_REFUSAL_MARKERS = (
+    "not supported", "does not mention", "no approved", "cannot verify",
+    "cannot confirm", "insufficient", "not confirmed", "not in the",
+    "do not have", "bilgi bulunmamaktadir", "yer almamaktadir",
+)
+
+
 def _verified_answer(result, sent):
     if result.get("resources"):
         return None
     raw_answer = (result.get("answer") or "").strip()
+    if not raw_answer:
+        return None
     cleaned = re.sub(r"^`+|`+$", "", raw_answer).strip()
     cleaned = re.sub(r"^source\s*id\s*:\s*", "", cleaned, flags=re.IGNORECASE).strip()
     for item in sent:
@@ -290,17 +318,50 @@ def _verified_answer(result, sent):
             return source, item
         if " ".join(cleaned.split()) == " ".join(source.split()):
             return source, item
-    if cleaned.upper() != "NONE":
-        lowered = raw_answer.lower()
-        found = []
-        for item in sent:
-            pos = lowered.find(str(item["source_id"]).strip().lower())
-            if pos >= 0:
-                found.append((pos, item))
-        if found:
-            found.sort(key=lambda pair: pair[0])
-            chosen = found[0][1]
+    if cleaned.upper() == "NONE" or re.fullmatch(r"none[.!]?", cleaned, flags=re.IGNORECASE):
+        return None
+    lowered = raw_answer.lower()
+    found = []
+    for item in sent:
+        pos = lowered.find(str(item["source_id"]).strip().lower())
+        if pos >= 0:
+            found.append((pos, item))
+    if found:
+        found.sort(key=lambda pair: pair[0])
+        chosen = found[0][1]
+        return chosen["excerpt"], chosen
+
+    # Match short excerpt tags such as "[2]", "Excerpt [2]", "Excerpt 2", or bare "2".
+    tag_match = re.search(r"\[(\d{1,2})\]", cleaned) or re.match(
+        r"^(?:excerpt\s*[:#]?\s*)?(\d{1,2})[.)]?$", cleaned, flags=re.IGNORECASE
+    )
+    if tag_match:
+        idx = int(tag_match.group(1))
+        if 1 <= idx <= len(sent):
+            chosen = sent[idx - 1]
             return chosen["excerpt"], chosen
+
+    folded_low = lowered.translate(_TR_ASCII)
+    if any(marker in folded_low for marker in _REFUSAL_MARKERS):
+        return None
+    if re.search(r"\bnone\b", folded_low) and len(cleaned) <= 20:
+        return None
+
+    # Safe grounding fallback: accept only when answer strongly overlaps one long approved excerpt.
+    ans_tokens = _tokens(raw_answer)
+    if len(ans_tokens) >= 4:
+        scored = []
+        for item in sent:
+            if len(item["excerpt"]) < 60:
+                continue
+            overlap = len(ans_tokens & _tokens(item["excerpt"]))
+            if overlap >= 4:
+                scored.append((overlap, item))
+        if scored:
+            scored.sort(key=lambda pair: pair[0], reverse=True)
+            if len(scored) == 1 or scored[0][0] > scored[1][0]:
+                chosen = scored[0][1]
+                return chosen["excerpt"], chosen
     return None
 
 
@@ -561,10 +622,11 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
         dify_result = call_dify_chatflow(
             query=(
                 safe_query
-                + "\n\nAnalyze the user's printer problem semantically (handling English, Turkish, synonyms, and typos). "
-                "Select the single most relevant approved excerpt from approved_context above. "
-                "Reply with ONLY ONE exact Source ID UUID and no other text, or reply NONE if none of the excerpts apply "
-                "(for example unconfirmed specifications like 2.85mm filament or unrelated questions)."
+                + "\n\nAnalyze the user's printer problem semantically (handling English, Turkish, ASCII-Turkish, "
+                "synonyms, and typos). Select the single most relevant approved excerpt from approved_context above. "
+                "Reply with ONLY its short tag like [1] (or its exact Source ID UUID) and no other text. "
+                "Reply NONE ONLY if none of the excerpts relate to the user's issue "
+                "(for example unconfirmed specifications like 2.85mm filament or unrelated topics)."
             ),
             user_id=f"platform-{uuid.uuid4()}",
             approved_context=approved_context,
@@ -579,7 +641,7 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     if not verified:
         return _abstain("insufficient_evidence", "The answer could not be verified. Request human review.")
     raw_excerpt, cited = verified
-    if any(term in raw_excerpt.casefold() for term in SAFETY_TERMS):
+    if any(term in raw_excerpt.casefold() for term in EXCERPT_HAZARD_TERMS):
         return _abstain("safety_sensitive", "Safety-sensitive evidence requires qualified human review.")
     translated_items = None
     if locale == "tr":

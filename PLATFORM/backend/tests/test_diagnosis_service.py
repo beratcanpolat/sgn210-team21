@@ -515,3 +515,54 @@ def test_freeform_turkish_typos_reach_dify_with_approved_catalog(monkeypatch):
     assert result["status"] == "answered"
     assert result["evidence"][0]["physical_page"] == 19
     assert len(seen_calls) == 2
+
+
+def test_short_excerpt_tag_selects_exact_approved_source(monkeypatch):
+    c1 = approved_chunk("No.: 1 Description of the problem: No extrusion Possible causes: 1) Filament jamming")
+    c1["physical_page"] = 23
+    c2 = approved_chunk("No.: 8 Description of the problem: Loose X-axis and Y-axis belts Possible causes: 1) Tighten screws")
+    c2["physical_page"] = 23
+    seen = {}
+
+    def fake_tag(query, user_id, approved_context):
+        # Record whichever source_id is tagged [2] in approved_context.
+        for block in approved_context.split("\n\n---\n\n"):
+            if "Excerpt: [2]" in block:
+                seen["id2"] = block.splitlines()[0].split(": ", 1)[1].strip()
+        return {"answer": "[2]"}
+
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_tag)
+    result = diagnose_fault(FakeDB([c1, c2]), "layers shifted", "ender-3-v3-se")
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["source_id"] == seen["id2"]
+
+
+def test_row9_short_circuit_excerpt_not_falsely_blocked(monkeypatch):
+    row9 = approved_chunk(
+        "No.: 9\nDescription of the problem: How to deal with abnormal nozzle temperatures (too low/too high)?\n"
+        "Possible causes: 1) Check nozzle NTC wire for open circuit / short circuit (too high temperature)."
+    )
+    row9["physical_page"] = 23
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", lambda **kw: {"answer": "[1]"})
+    result = diagnose_fault(FakeDB([row9]), "nozzle temperature abnormal", "ender-3-v3-se")
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["physical_page"] == 23
+
+
+def test_ascii_turkish_queries_rank_expected_chunks(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", lambda **kw: {"answer": "[1]"})
+    belts = approved_chunk("No.: 8 Description of the problem: Loose X-axis and Y-axis belts Possible causes: Tighten screws.")
+    belts["physical_page"] = 23
+    hotbed = approved_chunk("No.: 6 Description of the problem: Why does the hotbed not heat up? Possible causes: Check heating cable.")
+    hotbed["physical_page"] = 23
+    under = approved_chunk("No.: 2 Description of the problem: Insufficient extrusion Possible causes: Incorrect diameter of filaments.")
+    under["physical_page"] = 23
+    chunks = [belts, hotbed, under]
+    for q, expected_sid in [
+        ("katmanlar kaymis", str(belts["chunk_id"])),
+        ("tabla isinmiyor", str(hotbed["chunk_id"])),
+        ("cizgiler cok ince", str(under["chunk_id"])),
+    ]:
+        res = diagnose_fault(FakeDB(chunks), q, "ender-3-v3-se", locale="en")
+        assert res["status"] == "answered", q
+        assert res["evidence"][0]["source_id"] == expected_sid, q
