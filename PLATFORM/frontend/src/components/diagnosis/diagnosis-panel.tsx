@@ -78,6 +78,25 @@ export function DiagnosisPanel() {
     }
   }
 
+  function renderAnswer(answer: string) {
+    const blocks = answer.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+    return <div className="diagnosis-answer">
+      {blocks.map((block, idx) => {
+        const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+        const hasBullets = lines.some((l) => l.startsWith("• "));
+        if (hasBullets) {
+          const heading = lines[0].startsWith("• ") ? null : lines[0];
+          const bullets = lines.filter((l) => l.startsWith("• ")).map((l) => l.slice(2).trim());
+          return <section className="diagnosis-section" key={idx}>
+            {heading && <h4>{heading}</h4>}
+            <ul>{bullets.map((b, bi) => <li key={bi}>{b}</li>)}</ul>
+          </section>;
+        }
+        return <p key={idx}>{block}</p>;
+      })}
+    </div>;
+  }
+
   function result(item: Diagnosis) {
     const label = item.status === "answered"
       ? (item.evidence.length && item.evidence.every(e => e.manifest_sha256)
@@ -88,7 +107,7 @@ export function DiagnosisPanel() {
     return <article className="panel" key={item.id}>
       <h3>{label}</h3>
       {item.status === "needs_human_review" && <p className="status-message info">{t("noReviewerQueue")}</p>}
-      <p>{item.answer}</p>
+      {renderAnswer(item.answer)}
       <p className="small">{item.fault_description}</p>
       {item.evidence.map((evidence) => <section className="session-row" key={evidence.source_id}>
         <strong>{evidence.label}</strong>

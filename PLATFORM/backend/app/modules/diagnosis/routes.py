@@ -25,8 +25,9 @@ def submit_diagnosis(body: dict, request: Request, db: DbSession = Depends(get_d
         if "teacher" in auth.roles
         else str(auth.user.id)
     )
+    locale = "tr" if request.headers.get("X-User-Locale", "en").lower().startswith("tr") else "en"
     result = diagnose_fault(
-        db, fault, body.get("printer_model_code"), user_id=dify_user_id
+        db, fault, body.get("printer_model_code"), user_id=dify_user_id, locale=locale
     )
     if "teacher" in auth.roles:
         # This is a shared account: never persist one visitor's input or show it

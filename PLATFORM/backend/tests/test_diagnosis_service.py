@@ -61,7 +61,16 @@ def test_approved_manual_evidence_has_provenance(monkeypatch):
     assert result["evidence"][0]["label"] == "Approved manufacturer knowledge"
     assert result["evidence"][0]["source_id"]
     assert "Inspect the bed surface" in result["answer"]
-    assert result["answer"] == result["evidence"][0]["excerpt"]
+    for heading in (
+        "Problem Summary",
+        "Possible Causes",
+        "Recommended Checks",
+        "Suggested Solutions",
+        "Safety Warning",
+        "Sources",
+    ):
+        assert heading in result["answer"]
+    assert result["evidence"][0]["excerpt"] == "First layer adhesion. Inspect the bed surface using the approved manual."
     assert db.executed
 
 
@@ -157,7 +166,10 @@ def test_wrapped_single_uuid_verifies_excerpt(monkeypatch):
     result = diagnose_fault(FakeDB([chunk]), "first layer adhesion", "ender-3-v3-se")
     assert result["status"] == "answered"
     assert result["evidence"][0]["source_id"] == sid
-    assert result["answer"] == chunk["source_text"]
+    assert result["evidence"][0]["excerpt"] == chunk["source_text"]
+    assert "Problem Summary" in result["answer"]
+    assert "Safety Warning" in result["answer"]
+    assert "Sources" in result["answer"]
 
 
 def test_multiple_uuids_or_none_abstains(monkeypatch):
@@ -237,3 +249,60 @@ def test_en_tr_scenario_phrases_match_approved_chunks(monkeypatch):
         res = diagnose_fault(FakeDB(chunks), query, "ender-3-v3-se")
         assert res["status"] == "answered", f"Failed for: {query}"
         assert res["evidence"][0]["physical_page"] == expected_page, f"Wrong page for: {query}"
+
+
+def test_unknown_motherboard_error_returns_structured_mainboard_escalation(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    row7 = approved_chunk(
+        "No.: 7\n"
+        "Description of the problem: What can I do if there is no response when the memory card is inserted into the machine?\n"
+        "Possible causes: 1) Corrupt print file, re-slice it; 2) Format the storage card; "
+        "3) TF card / mainboard card slot is damaged, contact after-sales service to assist in testing."
+    )
+    row7["physical_page"] = 23
+    prompt = (
+        "My Ender-3 V3 SE displays an unknown motherboard error. "
+        "What is the exact cause and how can I fix it according to the available documentation?"
+    )
+    result = diagnose_fault(FakeDB([row7]), prompt, "ender-3-v3-se")
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["physical_page"] == 23
+    assert "mainboard card slot is damaged" in result["answer"]
+    assert "after-sales service" in result["answer"]
+    assert "Do not open the printer's electronics" in result["answer"]
+    for heading in (
+        "Problem Summary",
+        "Possible Causes (from the available Ender-3 V3 SE documentation)",
+        "Recommended Checks",
+        "Suggested Solutions",
+        "Safety Warning",
+        "Sources",
+    ):
+        assert heading in result["answer"]
+
+
+def test_turkish_locale_returns_turkish_structured_headings(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    row1 = approved_chunk(
+        "No.: 1\n"
+        "Description of the problem: No extrusion of filaments as printing begins\n"
+        "Possible causes: 1) Filaments not loaded in place 2) Extruder planning 3) Filament jamming"
+    )
+    row1["physical_page"] = 23
+    result = diagnose_fault(
+        FakeDB([row1]),
+        "filament takılı, ancak baskı sırasında dışarı çıkmıyor",
+        "ender-3-v3-se",
+        locale="tr",
+    )
+    assert result["status"] == "answered"
+    for heading in (
+        "Sorun Özeti",
+        "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)",
+        "Önerilen Kontroller",
+        "Önerilen Çözümler",
+        "Güvenlik Uyarısı",
+        "Kaynaklar",
+    ):
+        assert heading in result["answer"]
+    assert "Fiziksel sayfa 23" in result["answer"]

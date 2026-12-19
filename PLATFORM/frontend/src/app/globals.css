@@ -56,6 +56,10 @@ input:focus, select:focus, button:focus-visible, a:focus-visible { outline: 3px 
 .scenario-panel h2 { margin-top: 0; }
 .scenario-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .65rem; }
 .scenario-grid button { text-align: left; line-height: 1.4; }
+.diagnosis-answer { display: grid; gap: .75rem; margin: .75rem 0 1rem; line-height: 1.55; }
+.diagnosis-section h4 { margin: 0 0 .35rem; font-size: 1rem; color: var(--accent-dark); }
+.diagnosis-section ul { margin: 0; padding-left: 1.25rem; display: grid; gap: .3rem; }
+.diagnosis-answer p { margin: 0; }
 .session-row { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding: 1rem 0; }
 .session-row:first-child { border-top: 0; }
 .inline { display: flex; justify-content: space-between; gap: .75rem; align-items: center; }

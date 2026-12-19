@@ -167,6 +167,7 @@ _TERMS = {
     "hotbed": "hotbed", "ısınmıyor": "hotbed", "ısıtmıyor": "hotbed",
     "heat": "hotbed", "heating": "hotbed",
     "hafıza": "memory", "bellek": "memory", "memory": "memory",
+    "motherboard": "mainboard", "mainboard": "mainboard", "anakart": "mainboard",
     "kart": "card", "kartı": "card", "kartını": "card", "card": "card",
     "kayış": "belts", "kayışlar": "belts", "belt": "belts", "belts": "belts",
     "shift": "belts", "shifting": "belts", "offset": "belts",
@@ -217,7 +218,7 @@ def _score(query, source):
     strong = common & {
         "warping", "draping", "noextrusion", "leveling", "jamming",
         "adhesion", "extrusion", "insufficient", "gaps", "hotbed",
-        "card", "belts", "temperature",
+        "card", "belts", "temperature", "mainboard",
     }
     if len(common) * 3 < len(query) and not strong:
         return 0
@@ -272,7 +273,123 @@ def _verified_answer(result, sent):
     return None
 
 
-def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_id: str | None = None) -> dict:
+_CHECK_WORDS = ("check", "verify", "inspect", "select", "refer", "leveling", "test", "confirm")
+_ACTION_WORDS = (
+    "readjust", "tighten", "format", "re-slice", "replace", "maintain",
+    "contact", "after-sales", "restart", "clean", "load", "remove",
+    "increase", "re-enforce", "wait", "try", "adjust",
+)
+
+
+def _split_manual_items(raw_excerpt: str) -> tuple[str, list[str]]:
+    text_nfkc = unicodedata.normalize("NFKC", raw_excerpt).replace("\r\n", "\n").strip()
+    if "Description of the problem:" in text_nfkc and "Possible causes:" in text_nfkc:
+        before, _, after = text_nfkc.partition("Possible causes:")
+        desc_part = before.split("Description of the problem:", 1)[1].strip()
+        causes_raw = " ".join(after.split())
+        numbered = [
+            part.strip(" ;.")
+            for part in re.split(r"(?:^|\s)\d+\)\s*", causes_raw)
+            if part.strip(" ;.")
+        ]
+        items = numbered if numbered else ([causes_raw.strip()] if causes_raw.strip() else [])
+        return desc_part, items
+
+    lines = [ln.strip() for ln in text_nfkc.splitlines() if ln.strip()]
+    cleaned_lines = []
+    for ln in lines:
+        if re.fullmatch(r"\d+", ln):
+            continue
+        if re.fullmatch(r"\d+(?:\.\d+)*\s+(?:Operation and Use|Equipment Maintenance|Equipment Parameters|Assembly Procedure|Leveling)", ln, flags=re.IGNORECASE):
+            continue
+        cleaned_lines.append(ln)
+    joined = " ".join(cleaned_lines).strip() or " ".join(lines).strip()
+    # Split numbered items like "1. ... 2. ..." or sentences cleanly.
+    numbered = [p.strip(" ;") for p in re.split(r"(?:^|\s)\d+[.)]\s+", joined) if p.strip(" ;")]
+    if len(numbered) >= 2:
+        items = numbered
+    else:
+        items = [s.strip() for s in re.split(r"(?<=[.!?;])\s+", joined) if s.strip()]
+    return "", items
+
+
+def _format_structured_answer(safe_query: str, cited: dict, locale: str = "en") -> str:
+    summary_text = re.sub(r"\s+", " ", safe_query).strip().rstrip()
+    if len(summary_text) > 220:
+        summary_text = summary_text[:217].rstrip() + "..."
+    desc, items = _split_manual_items(cited["excerpt"])
+    if not items:
+        items = [unicodedata.normalize("NFKC", cited["excerpt"]).strip()]
+
+    checks, solutions = [], []
+    for item in items:
+        low = item.casefold()
+        if any(w in low for w in _CHECK_WORDS):
+            checks.append(item)
+        if any(w in low for w in _ACTION_WORDS):
+            solutions.append(item)
+
+    is_tr = locale == "tr"
+    if not checks:
+        checks = [
+            "Alınan kılavuz alıntısı yukarıdaki maddeler dışında ek bir tanısal kontrol adımı içermemektedir."
+            if is_tr
+            else "The retrieved documentation excerpt does not provide additional diagnostic steps beyond the listed items."
+        ]
+    if not solutions:
+        solutions = list(items)
+
+    cause_items = items
+    if desc and desc.casefold() not in " ".join(items).casefold():
+        summary_line = f"{summary_text} ({desc})" if summary_text else desc
+    else:
+        summary_line = summary_text or desc or "Reported printer issue"
+
+    if is_tr:
+        headings = (
+            "Sorun Özeti",
+            "Olası Nedenler (mevcut Ender-3 V3 SE kılavuzundan)",
+            "Önerilen Kontroller",
+            "Önerilen Çözümler",
+            "Güvenlik Uyarısı",
+            "Kaynaklar",
+        )
+        safety_line = (
+            "Yazıcının elektronik aksamını açmayın ve kart düzeyinde onarım yapmaya çalışmayın. "
+            "Herhangi bir fiziksel inceleme öncesinde yazıcıyı kapatıp fişten çekin. "
+            "Tüm adımları resmi Creality Ender-3 V3 SE kılavuzuyla doğrulayın."
+        )
+        source_line = f"{cited['title']} (Fiziksel sayfa {cited['physical_page']}; Kaynak kimliği: {cited['source_id']})"
+    else:
+        headings = (
+            "Problem Summary",
+            "Possible Causes (from the available Ender-3 V3 SE documentation)",
+            "Recommended Checks",
+            "Suggested Solutions",
+            "Safety Warning",
+            "Sources",
+        )
+        safety_line = (
+            "Do not open the printer's electronics or attempt board-level repairs yourself. "
+            "Power off and unplug the printer before any inspection. "
+            "Verify any steps with the official Ender-3 V3 SE manual."
+        )
+        source_line = f"{cited['title']} (Physical page {cited['physical_page']}; Source ID: {cited['source_id']})"
+
+    def block(title: str, entries: list[str]) -> str:
+        return "\n".join([title, *(f"• {entry}" for entry in entries)])
+
+    return "\n\n".join([
+        block(headings[0], [summary_line]),
+        block(headings[1], cause_items),
+        block(headings[2], checks),
+        block(headings[3], solutions),
+        block(headings[4], [safety_line]),
+        block(headings[5], [source_line]),
+    ])
+
+
+def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_id: str | None = None, locale: str = "en") -> dict:
     if not isinstance(printer_model_code, str) or printer_model_code not in SUPPORTED_PRINTER_MODEL_CODES:
         return _abstain(
             "unsupported_printer_model",
@@ -360,12 +477,13 @@ def diagnose_fault(db, text_input: str, printer_model_code: object = None, user_
     verified = _verified_answer(dify_result, sent)
     if not verified:
         return _abstain("insufficient_evidence", "The answer could not be verified. Request human review.")
-    answer, cited = verified
-    if any(term in answer.casefold() for term in SAFETY_TERMS):
+    raw_excerpt, cited = verified
+    if any(term in raw_excerpt.casefold() for term in SAFETY_TERMS):
         return _abstain("safety_sensitive", "Safety-sensitive evidence requires qualified human review.")
+    formatted_answer = _format_structured_answer(safe_query, cited, locale=locale)
     return {
         "status": "answered",
-        "answer": answer,
+        "answer": formatted_answer,
         "evidence": [cited],
         "escalation_reason": None,
     }
