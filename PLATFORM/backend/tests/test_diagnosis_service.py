@@ -365,3 +365,25 @@ def test_turkish_stringing_shifting_leveling_match_expected_pages(monkeypatch):
         assert res["status"] == "answered", f"Failed for: {query}"
         assert res["evidence"][0]["physical_page"] == expected_page, f"Wrong page for: {query}"
         assert expected_phrase in res["answer"], f"Wrong chunk for: {query}"
+
+
+def test_malformed_empty_header_table_chunk_is_skipped(monkeypatch):
+    monkeypatch.setattr(diagnosis_service, "call_dify_chatflow", fake_dify)
+    bad = approved_chunk(
+        ": : The nozzle is too far away from the platform, so the filaments can not adhere to the platform. : : : : :"
+    )
+    bad["physical_page"] = 19
+    good = approved_chunk(
+        "4. Operation and Use\n15\nThe nozzle is too far away from the platform, "
+        "so the filaments can not adhere to the platform. Try to maintain a distance of approximately 0.1 mm."
+    )
+    good["physical_page"] = 19
+    result = diagnose_fault(
+        FakeDB([bad, good]),
+        "Sentetik gösterim senaryosu: ilk katman baskı yüzeyine tutunmuyor.",
+        "ender-3-v3-se",
+        locale="tr",
+    )
+    assert result["status"] == "answered"
+    assert result["evidence"][0]["source_id"] == str(good["chunk_id"])
+    assert ": :" not in result["answer"]

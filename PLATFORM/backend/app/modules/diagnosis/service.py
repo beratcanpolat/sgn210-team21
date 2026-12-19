@@ -210,6 +210,8 @@ def _tokens(value: str) -> set[str]:
 
 
 def _score(query, source):
+    if source.lstrip().startswith(":") or ": :" in source:
+        return 0
     source_cf = source.casefold()
     if (
         "instructions for use" in source_cf
