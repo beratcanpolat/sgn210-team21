@@ -30,7 +30,7 @@
     "appName": "3D Printer Intelligence Platform",
     "title": "A clearer path to printer care",
     "description": "Track printer issues and maintenance with evidence-backed assistance.",
-    "stage": "Local foundation preview. Accounts, diagnostics and maintenance workflows are planned for later phases.",
+    "stage": "SGN210 Round 1 live prototype for the Creality Ender-3 V3 SE. Source-grounded diagnostics, human-approved manual governance, and live QA & security checks are active.",
     "register": "Create an account",
     "login": "Sign in",
     "profile": "Your profile"

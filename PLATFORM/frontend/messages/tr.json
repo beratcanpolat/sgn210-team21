@@ -30,7 +30,7 @@
     "appName": "3D Printer Intelligence Platform",
     "title": "Yazıcı bakımı için daha net bir yol",
     "description": "Kanıta dayalı destekle yazıcı sorunlarını ve bakımı takip edin.",
-    "stage": "Yerel temel sürüm önizlemesi. Hesaplar, teşhis ve bakım iş akışları sonraki aşamalarda planlanmaktadır.",
+    "stage": "Creality Ender-3 V3 SE için SGN210 Round 1 canlı prototipi. Kaynağa dayalı teşhis, insan onaylı kılavuz yönetimi ve canlı QA & güvenlik denetimleri aktiftir.",
     "register": "Hesap oluştur",
     "login": "Oturum aç",
     "profile": "Profiliniz"
