@@ -121,14 +121,17 @@ def test_no_approved_manual_chunks_abstains():
 
 
 def test_safety_sensitive_fault_escalates_without_query():
-    db = FakeDB([approved_chunk()])
-    result = diagnose_fault(
-        db, "There is smoke and a burning smell", "ender-3-v3-se"
-    )
-    assert result["status"] == "needs_human_review"
-    assert result["evidence"] == []
-    assert result["escalation_reason"] == "safety_sensitive"
-    assert not db.executed
+    for prompt in (
+        "There is smoke and a burning smell",
+        "Power supply smells burnt and mainboard sparked",
+        "Güç kaynağında yanık kokusu ve kısa devre var",
+    ):
+        db = FakeDB([approved_chunk()])
+        result = diagnose_fault(db, prompt, "ender-3-v3-se")
+        assert result["status"] == "needs_human_review"
+        assert result["evidence"] == []
+        assert result["escalation_reason"] == "safety_sensitive"
+        assert not db.executed
 
 
 def test_missing_or_unsupported_printer_model_abstains_without_query():

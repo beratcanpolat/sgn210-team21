@@ -17,10 +17,11 @@ _PRIVATE_DATA = re.compile(
 )
 
 SAFETY_TERMS = (
-    "smoke", "fire", "electric shock", "shock", "sparking",
-    "burning smell", "burning", "mains", "voltage",
-    "duman", "yangın", "elektrik çarp", "kıvılcım",
-    "yanık kokusu", "kısa devre"
+    "smoke", "fire", "electric shock", "shock", "spark", "sparking",
+    "burning smell", "burning", "burnt", "short circuit", "power supply",
+    "mains", "voltage",
+    "duman", "yangın", "elektrik çarp", "elektrik arıza", "kıvılcım",
+    "yanık kokusu", "yanık", "kısa devre"
 )
 
 RETRIEVAL_SQL = text("""

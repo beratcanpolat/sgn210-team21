@@ -29,7 +29,11 @@ from .security import (
     validate_password, verify_password, dummy_verify,
 )
 from .support import audit, fingerprint, request_ip, request_locale, require_public_request
-from .privacy_content import DEVELOPMENT_NOTICES, DEVELOPMENT_NOTICE_VERSION
+from .privacy_content import (
+    DEVELOPMENT_NOTICES,
+    DEVELOPMENT_NOTICE_VERSION,
+    PRIVACY_NOTICES_BY_VERSION,
+)
 
 router = APIRouter(prefix="/api/v1")
 DEMO_ACCOUNT_EMAIL = "round1-demo@local.invalid"
@@ -161,17 +165,20 @@ def _queue_reset(db: DbSession, request: Request, user: User) -> None:
 @router.get("/privacy/notices/current")
 def current_privacy_notice(locale: str = Query(default="en", pattern="^(en|tr)$"), db: DbSession = Depends(get_db)):
     notice = db.execute(
-        select(PrivacyNotice).where(
+        select(PrivacyNotice)
+        .where(
             PrivacyNotice.notice_type == "account",
             PrivacyNotice.locale == locale,
-            PrivacyNotice.version == DEVELOPMENT_NOTICE_VERSION,
+            PrivacyNotice.version.in_(tuple(PRIVACY_NOTICES_BY_VERSION.keys())),
             PrivacyNotice.published_at.is_not(None),
             PrivacyNotice.retired_at.is_(None),
         )
+        .order_by(PrivacyNotice.published_at.desc(), PrivacyNotice.id.desc())
+        .limit(1)
     ).scalar_one_or_none()
     if notice is None:
         raise APIError("service_unavailable", 503)
-    content = DEVELOPMENT_NOTICES[locale]
+    content = PRIVACY_NOTICES_BY_VERSION[notice.version][locale]
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     if not hmac.compare_digest(digest, notice.content_sha256):
         raise APIError("service_unavailable", 503)
